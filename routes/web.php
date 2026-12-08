@@ -603,7 +603,10 @@ Route::middleware('auth')->group(function () {
         Route::post('quotes/{quote}/convert', [QuoteController::class, 'convertToProject'])->middleware('permission:quotes.edit|projects.create')->name('quotes.convert');
         Route::post('quotes/{quote}/template', [QuoteController::class, 'saveAsTemplate'])->middleware('permission:quotes.create|quotes.edit')->name('quotes.template.store');
         Route::get('material-invoices/import', [\App\Http\Controllers\EFacturaImportController::class, 'create'])->name('material-invoices.import.create');
-        Route::post('material-invoices/import/previzualizare', [\App\Http\Controllers\EFacturaImportController::class, 'preview'])->name('material-invoices.import.preview');
+        Route::post('material-invoices/import/incarca', [\App\Http\Controllers\EFacturaImportController::class, 'upload'])->name('material-invoices.import.upload');
+        Route::get('material-invoices/import/{token}', [\App\Http\Controllers\EFacturaImportController::class, 'show'])
+            ->where('token', '[0-9a-f\-]{36}\.(xml|zip)')
+            ->name('material-invoices.import.show');
         Route::post('material-invoices/import', [\App\Http\Controllers\EFacturaImportController::class, 'store'])->name('material-invoices.import.store');
         Route::get('material-invoices/{material_invoice}/original', [\App\Http\Controllers\EFacturaImportController::class, 'original'])->name('material-invoices.original');
         Route::resource('material-invoices', MaterialInvoiceController::class)->except('show');

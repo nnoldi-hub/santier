@@ -61,6 +61,11 @@
             </div>
 
             <form v-if="!preview.problems.length" class="space-y-4" @submit.prevent="importInvoice">
+                <div v-if="Object.keys(importForm.errors).length" class="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">
+                    <p class="font-medium">Factura nu a fost importata:</p>
+                    <p v-for="(message, field) in importForm.errors" :key="field">{{ message }}</p>
+                </div>
+
                 <div class="bg-white border border-gray-200 rounded-xl p-5">
                     <h3 class="font-semibold text-sm text-gray-800 mb-3">3. Pe ce proiect intra costul</h3>
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -115,7 +120,7 @@
                                     <td class="py-2 pr-3 whitespace-nowrap font-medium">{{ formatMoney(line.amount_net) }}</td>
                                     <td class="py-2 pr-3">
                                         <select v-model="importForm.line_materials[line.line_no]" class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm">
-                                            <option :value="null">Fara material</option>
+                                            <option value="">Fara material</option>
                                             <option v-for="material in materials" :key="material.id" :value="material.id">{{ material.name }}{{ material.unit ? ' (' + material.unit + ')' : '' }}</option>
                                         </select>
                                         <div v-if="suggestionFor(line).match_label" class="text-xs mt-1" :class="suggestionFor(line).match === 'similar' ? 'text-amber-700' : 'text-emerald-700'">
@@ -156,12 +161,12 @@ const invoice = computed(() => props.preview?.invoice || null);
 const uploadForm = useForm({ file: null });
 
 function upload() {
-    uploadForm.post(route('material-invoices.import.preview'), { forceFormData: true });
+    uploadForm.post(route('material-invoices.import.upload'), { forceFormData: true });
 }
 
 const initialLineMaterials = {};
 (props.preview?.invoice?.lines || []).forEach((line) => {
-    initialLineMaterials[line.line_no] = props.preview?.suggestions?.[line.line_no]?.material_id ?? null;
+    initialLineMaterials[line.line_no] = props.preview?.suggestions?.[line.line_no]?.material_id ?? '';
 });
 
 const importForm = useForm({

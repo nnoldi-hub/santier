@@ -37,7 +37,12 @@ class EFacturaImportController extends Controller
         ]);
     }
 
-    public function preview(Request $request): Response|RedirectResponse
+    /**
+     * Stores the uploaded file and redirects to its preview page. The
+     * preview is a GET page, so a failed confirmation can send the user
+     * back to it with the errors shown (POST -> redirect -> GET).
+     */
+    public function upload(Request $request): RedirectResponse
     {
         $this->authorize('create', MaterialInvoice::class);
 
@@ -50,21 +55,44 @@ class EFacturaImportController extends Controller
         $tenantId = TenantContext::id($request->user());
         $file = $request->file('file');
         $extension = strtolower($file->getClientOriginalExtension()) === 'zip' ? 'zip' : 'xml';
-        $token = (string) Str::uuid();
-        $storedPath = $file->storeAs($this->directory($tenantId), $token . '.' . $extension, self::DISK);
+        $token = (string) Str::uuid() . '.' . $extension;
+        $storedPath = $file->storeAs($this->directory($tenantId), $token, self::DISK);
 
         try {
-            $parsed = UblInvoiceParser::parseFile(Storage::disk(self::DISK)->path($storedPath), $file->getClientOriginalName());
+            UblInvoiceParser::parseFile(Storage::disk(self::DISK)->path($storedPath), $token);
         } catch (EFacturaParseException $exception) {
             Storage::disk(self::DISK)->delete($storedPath);
 
-            return back()->with('error', $exception->getMessage());
+            return redirect()->route('material-invoices.import.create')->with('error', $exception->getMessage());
+        }
+
+        // Kept so the preview can show the name the user uploaded.
+        $request->session()->put('efactura_upload_names.' . $token, $file->getClientOriginalName());
+
+        return redirect()->route('material-invoices.import.show', $token);
+    }
+
+    public function show(Request $request, string $token): Response|RedirectResponse
+    {
+        $this->authorize('create', MaterialInvoice::class);
+
+        $tenantId = TenantContext::id($request->user());
+        $storedPath = $this->directory($tenantId) . '/' . $token;
+
+        if (! Storage::disk(self::DISK)->exists($storedPath)) {
+            return redirect()->route('material-invoices.import.create')->with('error', 'Fisierul incarcat nu mai exista. Incarca-l din nou.');
+        }
+
+        try {
+            $parsed = UblInvoiceParser::parseFile(Storage::disk(self::DISK)->path($storedPath), $token);
+        } catch (EFacturaParseException $exception) {
+            return redirect()->route('material-invoices.import.create')->with('error', $exception->getMessage());
         }
 
         return Inertia::render('MaterialInvoices/Import', [
             'preview' => [
-                'token' => $token . '.' . $extension,
-                'file_name' => $file->getClientOriginalName(),
+                'token' => $token,
+                'file_name' => $request->session()->get('efactura_upload_names.' . $token, $token),
                 'invoice' => $parsed,
                 'problems' => EFacturaImporter::blockingProblems($tenantId, $parsed),
                 'suggestions' => SupplierProductMatcher::suggestForLines($tenantId, $parsed['supplier']['cui'], $parsed['lines']),
@@ -114,8 +142,10 @@ class EFacturaImportController extends Controller
                 'line_materials' => $data['line_materials'] ?? [],
             ], $storedPath);
         } catch (EFacturaParseException $exception) {
-            return redirect()->route('material-invoices.import.create')->with('error', $exception->getMessage());
+            return redirect()->route('material-invoices.import.show', $data['token'])->with('error', $exception->getMessage());
         }
+
+        $request->session()->forget('efactura_upload_names.' . $data['token']);
 
         return redirect()
             ->route('material-invoices.edit', $invoice)

@@ -115,9 +115,7 @@ class EFacturaImportTest extends TestCase
         $cement = Material::create(['tenant_id' => 1, 'code' => 'M-CIM', 'name' => 'Ciment CEM II', 'category' => 'Structura', 'unit' => 'sac', 'unit_price' => 30, 'active' => true]);
         $rebar = Material::create(['tenant_id' => 1, 'code' => 'M-OB', 'name' => 'Otel beton PC52', 'category' => 'Structura', 'unit' => 'kg', 'unit_price' => 2.5, 'active' => true]);
 
-        $preview = $this->actingAs($user)->post(route('material-invoices.import.preview'), [
-            'file' => $this->upload('factura-materiale.xml'),
-        ]);
+        $preview = $this->previewFixture($user, 'factura-materiale.xml');
 
         $preview->assertOk();
         $token = null;
@@ -172,9 +170,7 @@ class EFacturaImportTest extends TestCase
 
         $this->importFixture($user, $project, 'factura-materiale.xml');
 
-        $preview = $this->actingAs($user)->post(route('material-invoices.import.preview'), [
-            'file' => $this->upload('factura-materiale.xml'),
-        ]);
+        $preview = $this->previewFixture($user, 'factura-materiale.xml');
 
         $preview->assertInertia(fn (Assert $page) => $page->where('preview.problems.0', fn ($message) => str_contains($message, 'deja inregistrata')));
         $this->assertSame(1, MaterialInvoice::query()->count());
@@ -202,9 +198,10 @@ class EFacturaImportTest extends TestCase
             file_get_contents($this->fixture('factura-materiale.xml'))
         );
 
-        $preview = $this->actingAs($user)->post(route('material-invoices.import.preview'), [
+        $upload = $this->actingAs($user)->post(route('material-invoices.import.upload'), [
             'file' => UploadedFile::fake()->createWithContent('factura-eur.xml', $xml),
         ]);
+        $preview = $this->actingAs($user)->get($upload->headers->get('Location'));
 
         $preview->assertInertia(fn (Assert $page) => $page->where('preview.problems.0', fn ($message) => str_contains($message, 'EUR')));
     }
@@ -224,10 +221,7 @@ class EFacturaImportTest extends TestCase
 
     private function importFixture(User $user, Project $project, string $fixture): MaterialInvoice
     {
-        $preview = $this->actingAs($user)->post(route('material-invoices.import.preview'), [
-            'file' => $this->upload($fixture),
-        ]);
-        $token = $preview->viewData('page')['props']['preview']['token'];
+        $token = $this->previewFixture($user, $fixture)->viewData('page')['props']['preview']['token'];
 
         $this->actingAs($user)->post(route('material-invoices.import.store'), [
             'token' => $token,
@@ -237,6 +231,40 @@ class EFacturaImportTest extends TestCase
         ])->assertRedirect();
 
         return MaterialInvoice::query()->latest('id')->firstOrFail();
+    }
+
+    /**
+     * Upload, then follow the redirect to the preview page, as the browser does.
+     */
+    private function previewFixture(User $user, string $fixture)
+    {
+        $upload = $this->actingAs($user)->post(route('material-invoices.import.upload'), [
+            'file' => $this->upload($fixture),
+        ]);
+        $upload->assertRedirect();
+
+        return $this->actingAs($user)->get($upload->headers->get('Location'));
+    }
+
+    public function test_a_failed_confirmation_returns_to_the_preview_with_errors(): void
+    {
+        Storage::fake('local');
+        [$user] = $this->seedContext();
+
+        $previewUrl = $this->actingAs($user)->post(route('material-invoices.import.upload'), [
+            'file' => $this->upload('factura-materiale.xml'),
+        ])->headers->get('Location');
+        $token = basename(parse_url($previewUrl, PHP_URL_PATH));
+
+        // No project chosen: validation fails and the user lands back on the
+        // preview page (a GET page), not on a 405 error.
+        $this->actingAs($user)
+            ->from($previewUrl)
+            ->post(route('material-invoices.import.store'), ['token' => $token, 'payment_status' => 'unpaid'])
+            ->assertRedirect($previewUrl)
+            ->assertSessionHasErrors('project_id');
+
+        $this->actingAs($user)->get($previewUrl)->assertOk();
     }
 
     private function upload(string $fixture): UploadedFile
