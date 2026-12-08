@@ -7,6 +7,9 @@
                 <StatusBadge :status="project.status" />
             </div>
             <div class="flex items-center gap-2">
+                <Link :href="route('projects.budget.show', project.id)" class="border border-emerald-300 text-emerald-700 bg-emerald-50 px-4 py-2 rounded-lg text-sm font-medium hover:bg-emerald-100 transition">
+                    Buget pe etape
+                </Link>
                 <Link :href="route('site-organization.index', project.id)" class="border border-orange-300 text-orange-700 bg-orange-50 px-4 py-2 rounded-lg text-sm font-medium hover:bg-orange-100 transition">
                     Organizare Șantier
                 </Link>

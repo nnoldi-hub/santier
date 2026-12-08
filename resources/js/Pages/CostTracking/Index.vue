@@ -54,10 +54,13 @@
                     <tbody>
                         <tr v-for="row in sortedProjects" :key="String(row.project_id)" class="border-b last:border-0 align-top">
                             <td class="py-2 pr-3">
-                                <div class="font-medium text-gray-800">{{ row.project_name }}</div>
+                                <Link :href="route('projects.budget.show', row.project_id)" class="font-medium text-gray-800 hover:text-sky-700 hover:underline">{{ row.project_name }}</Link>
                                 <div class="text-xs text-gray-500">{{ pluralize(row.quotes_count, 'oferta', 'oferte') }}</div>
                             </td>
-                            <td class="py-2 pr-3">{{ formatDiff(row.budget) }}</td>
+                            <td class="py-2 pr-3">
+                                <div>{{ formatDiff(row.budget) }}</div>
+                                <div v-if="row.budget_source_label && row.budget !== null" class="text-xs text-gray-500">{{ row.budget_source_label }}</div>
+                            </td>
                             <td class="py-2 pr-3">{{ formatCurrency(row.accepted_total_net) }}</td>
                             <td class="py-2 pr-3">
                                 <div>{{ formatCurrency(row.actual_total) }}</div>

@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Document;
 use App\Models\MaterialInvoice;
 use App\Models\Project;
+use App\Models\ProjectBudget;
+use App\Models\ProjectBudgetLine;
 use App\Models\Quote;
 use App\Models\ResourceDelivery;
 use App\Models\ResourceOrder;
@@ -28,6 +30,8 @@ class ChangeHistoryController extends Controller
     /** @var array<class-string, string> */
     public const SUBJECT_LABELS = [
         Project::class => 'Proiect',
+        ProjectBudget::class => 'Buget proiect',
+        ProjectBudgetLine::class => 'Linie buget proiect',
         Quote::class => 'Oferta',
         ResourceOrder::class => 'Comanda resursa',
         ResourceDelivery::class => 'Livrare',
@@ -77,6 +81,8 @@ class ChangeHistoryController extends Controller
         'returned_quantity' => 'Cantitate returnata',
         'declared_quantity' => 'Cantitate declarata',
         'estimated_cost' => 'Cost estimat',
+        'is_active' => 'Activ',
+        'version' => 'Versiune',
         'category' => 'Categorie',
         'hourly_rate' => 'Tarif orar',
         'hours_worked' => 'Ore lucrate',

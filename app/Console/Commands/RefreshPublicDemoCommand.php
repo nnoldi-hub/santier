@@ -20,6 +20,10 @@ class RefreshPublicDemoCommand extends Command
             '--force' => true,
         ]));
 
+        // The seeder saves quotes before their lines, so accepted demo quotes
+        // would otherwise have no budget per phase.
+        activity()->withoutLogs(fn () => $this->call('budgets:generate-missing'));
+
         $this->info('Public demo account and dataset refreshed.');
 
         return self::SUCCESS;

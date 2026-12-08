@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Document;
 use App\Models\MaterialInvoice;
 use App\Models\Project;
+use App\Models\ProjectBudget;
 use App\Models\ProjectPhase;
 use App\Models\Quote;
 use App\Models\SiteBudgetPlan;
@@ -30,12 +31,16 @@ class ProjectCostCalculator
      */
     public const COST_DOCUMENT_TYPES = ['invoice', 'resource_invoice'];
 
+    public const BUDGET_SOURCE_PROJECT_BUDGET = 'project_budget';
+    public const BUDGET_SOURCE_PROJECT_TOTAL = 'project_total';
     public const BUDGET_SOURCE_SITE_PLAN = 'site_plan';
     public const BUDGET_SOURCE_QUOTE = 'accepted_quote';
     public const BUDGET_SOURCE_EQUAL_SPLIT = 'equal_split';
     public const BUDGET_SOURCE_NONE = 'none';
 
     public static array $budgetSourceLabels = [
+        self::BUDGET_SOURCE_PROJECT_BUDGET => 'Buget pe etape',
+        self::BUDGET_SOURCE_PROJECT_TOTAL => 'Buget total proiect',
         self::BUDGET_SOURCE_SITE_PLAN => 'Plan de santier',
         self::BUDGET_SOURCE_QUOTE => 'Oferta acceptata',
         self::BUDGET_SOURCE_EQUAL_SPLIT => 'Buget proiect impartit egal pe etape',
@@ -225,8 +230,45 @@ class ProjectCostCalculator
     }
 
     /**
+     * The project's active cost budget version, if it has one.
+     */
+    public static function activeBudget(Project $project): ?ProjectBudget
+    {
+        return ProjectBudget::query()
+            ->where('tenant_id', $project->tenant_id)
+            ->where('project_id', $project->id)
+            ->where('is_active', true)
+            ->latest('version')
+            ->first();
+    }
+
+    /**
+     * Net cost budget of the whole project: the active budget per phase when
+     * there is one, otherwise the single total_budget figure.
+     *
+     * @return array{amount: ?float, source: string, source_label: string}
+     */
+    public static function projectBudget(Project $project): array
+    {
+        $budget = self::activeBudget($project);
+
+        if ($budget) {
+            return self::budgetResult($budget->total(), self::BUDGET_SOURCE_PROJECT_BUDGET);
+        }
+
+        if ($project->total_budget !== null) {
+            return self::budgetResult((float) $project->total_budget, self::BUDGET_SOURCE_PROJECT_TOTAL);
+        }
+
+        return ['amount' => null, 'source' => self::BUDGET_SOURCE_NONE, 'source_label' => self::$budgetSourceLabels[self::BUDGET_SOURCE_NONE]];
+    }
+
+    /**
      * Net cost budget for one phase, from the most specific source available:
      *
+     * 0. the project's active budget per phase (generated from the accepted
+     *    quote, editable) - when it exists it is authoritative, even if it
+     *    gives this phase nothing;
      * 1. the site plan for that phase (labour, materials, equipment, manual lines);
      * 2. the cost lines of the latest accepted quote whose WBS stage matches the phase name;
      * 3. the project budget split equally across phases (the old behaviour, kept as last resort).
@@ -235,6 +277,13 @@ class ProjectCostCalculator
      */
     public static function phaseBudget(Project $project, ProjectPhase $phase): array
     {
+        $activeBudget = self::activeBudget($project);
+        if ($activeBudget) {
+            $amount = (float) $activeBudget->lines()->where('phase_id', $phase->id)->sum('amount');
+
+            return self::budgetResult($amount, self::BUDGET_SOURCE_PROJECT_BUDGET);
+        }
+
         $fromPlan = self::phasePlannedCost($project, $phase);
         if ($fromPlan > 0) {
             return self::budgetResult($fromPlan, self::BUDGET_SOURCE_SITE_PLAN);

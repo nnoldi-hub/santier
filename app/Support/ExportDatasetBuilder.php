@@ -687,7 +687,8 @@ class ExportDatasetBuilder
 
         $rows = $projectsQuery->get()->map(function (Project $project) {
             $quotes = $project->quotes;
-            $budget = $project->total_budget !== null ? (float) $project->total_budget : null;
+            $budgetInfo = ProjectCostCalculator::projectBudget($project);
+            $budget = $budgetInfo['amount'];
             $acceptedQuotes = $quotes->where('status', 'accepted');
             $acceptedNet = (float) $acceptedQuotes->sum('total_net');
             $actual = ProjectCostCalculator::actualCosts($project);
@@ -701,6 +702,8 @@ class ExportDatasetBuilder
                 'project_id' => $project->id,
                 'project_name' => $project->name,
                 'budget' => $budget,
+                'budget_source' => $budgetInfo['source'],
+                'budget_source_label' => $budgetInfo['source_label'],
                 'quotes_count' => $quotes->count(),
                 'total_net' => (float) $quotes->sum('total_net'),
                 'total_tva' => (float) $quotes->sum('total_tva'),
