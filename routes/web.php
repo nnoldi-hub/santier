@@ -602,6 +602,10 @@ Route::middleware('auth')->group(function () {
             ->name('quotes.unapprove-internally');
         Route::post('quotes/{quote}/convert', [QuoteController::class, 'convertToProject'])->middleware('permission:quotes.edit|projects.create')->name('quotes.convert');
         Route::post('quotes/{quote}/template', [QuoteController::class, 'saveAsTemplate'])->middleware('permission:quotes.create|quotes.edit')->name('quotes.template.store');
+        Route::get('material-invoices/import', [\App\Http\Controllers\EFacturaImportController::class, 'create'])->name('material-invoices.import.create');
+        Route::post('material-invoices/import/previzualizare', [\App\Http\Controllers\EFacturaImportController::class, 'preview'])->name('material-invoices.import.preview');
+        Route::post('material-invoices/import', [\App\Http\Controllers\EFacturaImportController::class, 'store'])->name('material-invoices.import.store');
+        Route::get('material-invoices/{material_invoice}/original', [\App\Http\Controllers\EFacturaImportController::class, 'original'])->name('material-invoices.original');
         Route::resource('material-invoices', MaterialInvoiceController::class)->except('show');
 
         Route::middleware('plan:exports_csv')->group(function () {

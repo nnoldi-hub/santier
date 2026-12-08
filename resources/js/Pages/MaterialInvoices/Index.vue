@@ -5,9 +5,14 @@
                 <h2 class="text-xl font-semibold text-gray-800">Facturi materiale</h2>
                 <p class="text-sm text-gray-500 mt-1">{{ pluralize(invoices.total, 'factura inregistrata', 'facturi inregistrate') }}</p>
             </div>
-            <Link :href="route('material-invoices.create')" class="bg-orange-500 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-orange-600 transition">
-                + Factura materiale
-            </Link>
+            <div class="flex items-center gap-2">
+                <Link :href="route('material-invoices.import.create')" class="border border-orange-300 text-orange-700 bg-orange-50 px-4 py-2 rounded-lg text-sm font-medium hover:bg-orange-100 transition">
+                    Import e-Factura
+                </Link>
+                <Link :href="route('material-invoices.create')" class="bg-orange-500 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-orange-600 transition">
+                    + Factura materiale
+                </Link>
+            </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">

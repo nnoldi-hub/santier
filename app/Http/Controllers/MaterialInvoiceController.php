@@ -136,6 +136,17 @@ class MaterialInvoiceController extends Controller
 
         return Inertia::render('MaterialInvoices/Edit', [
             'invoice' => $material_invoice,
+            'lines' => $material_invoice->lines()->with('material:id,name')->get()->map(fn ($line) => [
+                'id' => $line->id,
+                'line_no' => $line->line_no,
+                'supplier_code' => $line->supplier_code,
+                'description' => $line->description,
+                'quantity' => (float) $line->quantity,
+                'unit' => $line->unit,
+                'unit_price' => (float) $line->unit_price,
+                'amount_net' => (float) $line->amount_net,
+                'material' => $line->material?->name,
+            ]),
             'projects' => $projects->map(fn ($project) => [
                 'id' => $project->id,
                 'name' => $project->name,

@@ -86,6 +86,37 @@
                     <Link :href="route('material-invoices.index')" class="border border-gray-300 text-gray-600 px-4 py-2 rounded-lg text-sm hover:bg-gray-50">Anuleaza</Link>
                 </div>
             </form>
+
+            <div v-if="lines.length || invoice.source === 'efactura_xml'" class="bg-white border border-gray-200 rounded-xl p-6 mt-4">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                    <h3 class="font-semibold text-sm text-gray-800">Liniile facturii</h3>
+                    <a v-if="invoice.original_file_path" :href="route('material-invoices.original', invoice.id)" class="text-xs text-sky-700 hover:underline">Descarca fisierul e-Factura original</a>
+                </div>
+                <p v-if="invoice.source === 'efactura_xml'" class="text-xs text-gray-500 mb-3">Importata din e-Factura. Totalurile vin din factura; liniile sunt informative.</p>
+                <table v-if="lines.length" class="min-w-full text-sm">
+                    <thead>
+                        <tr class="text-left text-xs text-gray-500 border-b">
+                            <th class="py-2 pr-3 font-normal">#</th>
+                            <th class="py-2 pr-3 font-normal">Produs furnizor</th>
+                            <th class="py-2 pr-3 font-normal">Material</th>
+                            <th class="py-2 pr-3 font-normal">Cantitate</th>
+                            <th class="py-2 pr-3 font-normal">Valoare fara TVA</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="line in lines" :key="line.id" class="border-b last:border-0">
+                            <td class="py-2 pr-3 text-gray-500">{{ line.line_no }}</td>
+                            <td class="py-2 pr-3">
+                                <div>{{ line.description }}</div>
+                                <div v-if="line.supplier_code" class="text-xs text-gray-500">cod {{ line.supplier_code }}</div>
+                            </td>
+                            <td class="py-2 pr-3 text-gray-700">{{ line.material || '-' }}</td>
+                            <td class="py-2 pr-3 whitespace-nowrap">{{ line.quantity }} {{ line.unit || '' }}</td>
+                            <td class="py-2 pr-3 whitespace-nowrap font-medium">{{ new Intl.NumberFormat('ro-RO', { style: 'currency', currency: 'RON' }).format(line.amount_net) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </AppLayout>
 </template>
@@ -97,6 +128,7 @@ import AppLayout from '@/Layouts/AppLayout.vue';
 
 const props = defineProps({
     invoice: Object,
+    lines: { type: Array, default: () => [] },
     projects: Array,
     phasesByProject: Object,
     materials: Array,

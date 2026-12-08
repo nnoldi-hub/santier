@@ -13,6 +13,13 @@
                     <p v-if="form.errors.name" class="text-red-500 text-xs mt-1">{{ form.errors.name }}</p>
                 </div>
 
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">CUI</label>
+                    <input v-model="form.cui" type="text" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder="ex: RO12345678" />
+                    <p class="text-xs text-gray-500 mt-1">Folosit la importul e-Factura, ca facturile sa gaseasca furnizorul.</p>
+                    <p v-if="form.errors.cui" class="text-red-500 text-xs mt-1">{{ form.errors.cui }}</p>
+                </div>
+
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Persoana de contact</label>
@@ -71,6 +78,7 @@ const props = defineProps({
 
 const form = useForm({
     name: props.supplier.name || '',
+    cui: props.supplier.cui || '',
     contact_name: props.supplier.contact_name || '',
     phone: props.supplier.phone || '',
     email: props.supplier.email || '',

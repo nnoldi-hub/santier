@@ -1,0 +1,158 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Material;
+use App\Models\MaterialInvoice;
+use App\Models\Project;
+use App\Support\DemoScope;
+use App\Support\EFactura\EFacturaImporter;
+use App\Support\EFactura\EFacturaParseException;
+use App\Support\EFactura\SupplierProductMatcher;
+use App\Support\EFactura\UblInvoiceParser;
+use App\Support\TenantContext;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * Facturi materiale > Import e-Factura: upload the XML (or the ZIP from
+ * SPV), check the preview and the material of each line, then import.
+ */
+class EFacturaImportController extends Controller
+{
+    private const DISK = 'local';
+
+    public function create(Request $request): Response
+    {
+        $this->authorize('create', MaterialInvoice::class);
+
+        return Inertia::render('MaterialInvoices/Import', [
+            'preview' => null,
+        ]);
+    }
+
+    public function preview(Request $request): Response|RedirectResponse
+    {
+        $this->authorize('create', MaterialInvoice::class);
+
+        $request->validate([
+            'file' => ['required', 'file', 'max:5120', 'mimes:xml,zip,txt'],
+        ], [
+            'file.mimes' => 'Incarca fisierul XML al facturii sau arhiva ZIP descarcata din SPV.',
+        ]);
+
+        $tenantId = TenantContext::id($request->user());
+        $file = $request->file('file');
+        $extension = strtolower($file->getClientOriginalExtension()) === 'zip' ? 'zip' : 'xml';
+        $token = (string) Str::uuid();
+        $storedPath = $file->storeAs($this->directory($tenantId), $token . '.' . $extension, self::DISK);
+
+        try {
+            $parsed = UblInvoiceParser::parseFile(Storage::disk(self::DISK)->path($storedPath), $file->getClientOriginalName());
+        } catch (EFacturaParseException $exception) {
+            Storage::disk(self::DISK)->delete($storedPath);
+
+            return back()->with('error', $exception->getMessage());
+        }
+
+        return Inertia::render('MaterialInvoices/Import', [
+            'preview' => [
+                'token' => $token . '.' . $extension,
+                'file_name' => $file->getClientOriginalName(),
+                'invoice' => $parsed,
+                'problems' => EFacturaImporter::blockingProblems($tenantId, $parsed),
+                'suggestions' => SupplierProductMatcher::suggestForLines($tenantId, $parsed['supplier']['cui'], $parsed['lines']),
+            ],
+            'projects' => $this->projectOptions($request),
+            'materials' => Material::query()
+                ->where('tenant_id', $tenantId)
+                ->where('active', true)
+                ->orderBy('name')
+                ->get(['id', 'name', 'unit']),
+            'paymentStatusOptions' => collect(MaterialInvoice::$paymentStatusLabels)
+                ->except('cancelled')
+                ->map(fn ($label, $value) => ['value' => $value, 'label' => $label])
+                ->values(),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $this->authorize('create', MaterialInvoice::class);
+
+        $tenantId = TenantContext::id($request->user());
+
+        $data = $request->validate([
+            'token' => ['required', 'string', 'regex:/^[0-9a-f\-]{36}\.(xml|zip)$/'],
+            'project_id' => ['required', 'integer', Rule::exists('projects', 'id')->where('tenant_id', $tenantId)],
+            'phase_id' => ['nullable', 'integer', Rule::exists('project_phases', 'id')->where('project_id', $request->integer('project_id'))],
+            'payment_status' => ['required', Rule::in(array_keys(MaterialInvoice::$paymentStatusLabels))],
+            'line_materials' => ['nullable', 'array'],
+            'line_materials.*' => ['nullable', 'integer', Rule::exists('materials', 'id')->where('tenant_id', $tenantId)],
+        ]);
+
+        $project = Project::query()->findOrFail($data['project_id']);
+        $this->authorize('update', $project);
+
+        $storedPath = $this->directory($tenantId) . '/' . $data['token'];
+        if (! Storage::disk(self::DISK)->exists($storedPath)) {
+            return redirect()->route('material-invoices.import.create')->with('error', 'Fisierul incarcat a expirat. Incarca-l din nou.');
+        }
+
+        try {
+            $parsed = UblInvoiceParser::parseFile(Storage::disk(self::DISK)->path($storedPath), $data['token']);
+            $invoice = EFacturaImporter::import($tenantId, $parsed, [
+                'project_id' => (int) $data['project_id'],
+                'phase_id' => $data['phase_id'] ?? null,
+                'payment_status' => $data['payment_status'],
+                'line_materials' => $data['line_materials'] ?? [],
+            ], $storedPath);
+        } catch (EFacturaParseException $exception) {
+            return redirect()->route('material-invoices.import.create')->with('error', $exception->getMessage());
+        }
+
+        return redirect()
+            ->route('material-invoices.edit', $invoice)
+            ->with('success', 'Factura ' . $invoice->invoice_no . ' a fost importata cu ' . $invoice->lines()->count() . ' linii.');
+    }
+
+    public function original(Request $request, MaterialInvoice $materialInvoice): StreamedResponse
+    {
+        $this->authorize('view', $materialInvoice);
+
+        abort_unless($materialInvoice->original_file_path && Storage::disk(self::DISK)->exists($materialInvoice->original_file_path), 404);
+
+        $extension = pathinfo($materialInvoice->original_file_path, PATHINFO_EXTENSION);
+
+        return Storage::disk(self::DISK)->download(
+            $materialInvoice->original_file_path,
+            'efactura-' . Str::slug((string) $materialInvoice->invoice_no) . '.' . $extension
+        );
+    }
+
+    private function directory(int $tenantId): string
+    {
+        return 'efactura/' . $tenantId;
+    }
+
+    private function projectOptions(Request $request): array
+    {
+        $query = Project::query()->with(['phases' => fn ($phases) => $phases->orderBy('order')->select(['id', 'project_id', 'name'])]);
+        DemoScope::applyProjectScope($query, $request->user());
+
+        return $query->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (Project $project) => [
+                'id' => $project->id,
+                'name' => $project->name,
+                'phases' => $project->phases->map(fn ($phase) => ['id' => $phase->id, 'name' => $phase->name])->values(),
+            ])
+            ->all();
+    }
+}

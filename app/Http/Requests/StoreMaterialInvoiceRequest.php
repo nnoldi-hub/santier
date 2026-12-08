@@ -25,9 +25,9 @@ class StoreMaterialInvoiceRequest extends FormRequest
             'invoice_no' => ['nullable', 'string', 'max:255'],
             'issue_date' => ['required', 'date'],
             'due_date' => ['nullable', 'date', 'after_or_equal:issue_date'],
-            'amount_net' => ['required', 'numeric', 'min:0', 'max:9999999999.99'],
-            'amount_vat' => ['required', 'numeric', 'min:0', 'max:9999999999.99'],
-            'amount_total' => ['required', 'numeric', 'min:0', 'max:9999999999.99'],
+            'amount_net' => ['required', 'numeric', 'min:-9999999999.99', 'max:9999999999.99'],
+            'amount_vat' => ['required', 'numeric', 'min:-9999999999.99', 'max:9999999999.99'],
+            'amount_total' => ['required', 'numeric', 'min:-9999999999.99', 'max:9999999999.99'],
             'payment_status' => ['required', Rule::in(array_keys(MaterialInvoice::$paymentStatusLabels))],
             'notes' => ['nullable', 'string', 'max:4000'],
         ];

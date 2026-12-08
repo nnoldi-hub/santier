@@ -13,6 +13,7 @@ class Supplier extends Model
     protected $fillable = [
         'tenant_id',
         'name',
+        'cui',
         'contact_name',
         'phone',
         'email',
@@ -23,4 +24,13 @@ class Supplier extends Model
     protected $casts = [
         'active' => 'boolean',
     ];
+
+    /**
+     * CUI is stored as digits only ("RO 12345678" -> "12345678"), the form
+     * e-Factura import uses to find the supplier.
+     */
+    public function setCuiAttribute(?string $value): void
+    {
+        $this->attributes['cui'] = \App\Support\EFactura\UblInvoiceParser::normalizeCui($value);
+    }
 }
