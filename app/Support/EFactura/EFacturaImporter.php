@@ -5,6 +5,7 @@ namespace App\Support\EFactura;
 use App\Models\MaterialInvoice;
 use App\Models\Scopes\TenantScope;
 use App\Models\Supplier;
+use App\Models\TenantCompany;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -52,11 +53,33 @@ class EFacturaImporter
             $problems[] = 'Factura nu are data emiterii.';
         }
 
+        $ownCuis = TenantCompany::cuisForTenant($tenantId);
+        $customerCui = $parsed['customer']['cui'] ?? null;
+        if ($ownCuis !== [] && ! in_array($customerCui, $ownCuis, true)) {
+            $problems[] = 'Factura este emisa catre ' . ($parsed['customer']['name'] ?: 'alta firma')
+                . ' (CUI ' . ($customerCui ?: 'necunoscut') . '), nu catre firmele contului tau ('
+                . implode(', ', $ownCuis) . '). Verifica fisierul sau adauga firma in Cont > Firme si CUI.';
+        }
+
         if ($duplicate = self::findDuplicate($tenantId, $parsed)) {
             $problems[] = 'Factura ' . $parsed['invoice_no'] . ' de la acest furnizor este deja inregistrata (#' . $duplicate->id . ($duplicate->trashed() ? ', stearsa' : '') . ').';
         }
 
         return $problems;
+    }
+
+    /**
+     * Things the user should know that do not stop the import.
+     *
+     * @return array<int, string>
+     */
+    public static function warnings(int $tenantId, array $parsed): array
+    {
+        if (TenantCompany::cuisForTenant($tenantId) === []) {
+            return ['Nu ai trecut inca CUI-ul firmei tale in Cont > Firme si CUI, asa ca nu putem verifica daca factura iti este adresata.'];
+        }
+
+        return [];
     }
 
     /**

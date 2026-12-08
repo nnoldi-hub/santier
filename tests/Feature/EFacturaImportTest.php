@@ -11,6 +11,7 @@ use App\Models\ProjectPhase;
 use App\Models\Supplier;
 use App\Models\SupplierProductMapping;
 use App\Models\Tenant;
+use App\Models\TenantCompany;
 use App\Models\User;
 use App\Support\EFactura\EFacturaParseException;
 use App\Support\EFactura\SupplierProductMatcher;
@@ -180,6 +181,53 @@ class EFacturaImportTest extends TestCase
         ]);
         $this->assertSame($cement->id, $next[1]['material_id']);
         $this->assertSame(SupplierProductMatcher::MATCH_CODE, $next[1]['match']);
+    }
+
+    public function test_invoice_addressed_to_another_company_is_blocked(): void
+    {
+        Storage::fake('local');
+        [$user] = $this->seedContext();
+
+        // The fixture invoice is addressed to CUI 87654321.
+        TenantCompany::create(['tenant_id' => 1, 'name' => 'Firma mea', 'cui' => 'RO38486600']);
+
+        $this->previewFixture($user, 'factura-materiale.xml')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('preview.problems.0', fn ($message) => str_contains($message, 'Constructii Client Test SRL') && str_contains($message, '87654321'))
+                ->where('preview.warnings', []));
+    }
+
+    public function test_invoice_addressed_to_one_of_the_account_companies_passes(): void
+    {
+        Storage::fake('local');
+        [$user] = $this->seedContext();
+
+        TenantCompany::create(['tenant_id' => 1, 'name' => 'Firma mea', 'cui' => '38486600']);
+        TenantCompany::create(['tenant_id' => 1, 'name' => 'Firma din grup', 'cui' => 'RO 87654321']);
+
+        $this->previewFixture($user, 'factura-materiale.xml')
+            ->assertInertia(fn (Assert $page) => $page->where('preview.problems', [])->where('preview.warnings', []));
+    }
+
+    public function test_without_company_cui_the_import_warns_but_does_not_block(): void
+    {
+        Storage::fake('local');
+        [$user] = $this->seedContext();
+
+        $this->previewFixture($user, 'factura-materiale.xml')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('preview.problems', [])
+                ->where('preview.warnings.0', fn ($message) => str_contains($message, 'Firme si CUI')));
+    }
+
+    public function test_duplicate_preview_links_to_the_existing_invoice(): void
+    {
+        Storage::fake('local');
+        [$user, $project] = $this->seedContext();
+        $existing = $this->importFixture($user, $project, 'factura-materiale.xml');
+
+        $this->previewFixture($user, 'factura-materiale.xml')
+            ->assertInertia(fn (Assert $page) => $page->where('preview.duplicate_invoice_id', $existing->id));
     }
 
     public function test_the_same_invoice_cannot_be_imported_twice(): void

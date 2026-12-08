@@ -95,6 +95,8 @@ class EFacturaImportController extends Controller
                 'file_name' => $request->session()->get('efactura_upload_names.' . $token, $token),
                 'invoice' => $parsed,
                 'problems' => EFacturaImporter::blockingProblems($tenantId, $parsed),
+                'warnings' => EFacturaImporter::warnings($tenantId, $parsed),
+                'duplicate_invoice_id' => EFacturaImporter::findDuplicate($tenantId, $parsed)?->id,
                 'suggestions' => SupplierProductMatcher::suggestForLines($tenantId, $parsed['supplier']['cui'], $parsed['lines']),
             ],
             'projects' => $this->projectOptions($request),

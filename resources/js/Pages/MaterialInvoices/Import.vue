@@ -34,6 +34,11 @@
 
                 <div v-if="preview.problems.length" class="mt-3 bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">
                     <p v-for="problem in preview.problems" :key="problem">{{ problem }}</p>
+                    <Link v-if="preview.duplicate_invoice_id" :href="route('material-invoices.edit', preview.duplicate_invoice_id)" class="inline-block mt-1 font-medium underline">Deschide factura deja inregistrata</Link>
+                </div>
+                <div v-if="preview.warnings?.length" class="mt-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-lg px-4 py-3 text-sm">
+                    <p v-for="warning in preview.warnings" :key="warning">{{ warning }}</p>
+                    <Link :href="route('account.companies.index')" class="inline-block mt-1 font-medium underline">Adauga CUI-ul firmei</Link>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mt-4 text-sm">

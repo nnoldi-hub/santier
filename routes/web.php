@@ -496,6 +496,9 @@ Route::middleware('auth')->group(function () {
         Route::post('account/roles', [TenantRoleController::class, 'store'])->name('account.roles.store');
         Route::patch('account/roles/{role}', [TenantRoleController::class, 'update'])->name('account.roles.update');
         Route::delete('account/roles/{role}', [TenantRoleController::class, 'destroy'])->name('account.roles.destroy');
+        Route::get('account/firme', [\App\Http\Controllers\TenantCompanyController::class, 'index'])->name('account.companies.index');
+        Route::post('account/firme', [\App\Http\Controllers\TenantCompanyController::class, 'store'])->name('account.companies.store');
+        Route::delete('account/firme/{company}', [\App\Http\Controllers\TenantCompanyController::class, 'destroy'])->name('account.companies.destroy');
         Route::get('account/audit', [AccessAuditLogController::class, 'index'])->name('account.audit.index');
         Route::get('account/audit/export', [AccessAuditLogController::class, 'exportCsv'])->name('account.audit.export');
         Route::get('account/istoric', [\App\Http\Controllers\ChangeHistoryController::class, 'index'])->name('account.history.index');
