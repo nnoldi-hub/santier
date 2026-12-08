@@ -35,6 +35,18 @@ return [
         ],
     ],
 
+    // RO e-Factura through ANAF OAuth. The client id / secret come from the
+    // "Profil OAuth" of the application registered in the ANAF portal.
+    'anaf' => [
+        'client_id' => env('ANAF_CLIENT_ID'),
+        'client_secret' => env('ANAF_CLIENT_SECRET'),
+        'redirect' => env('ANAF_REDIRECT_URI'),
+        // prod | test (api.anaf.ro/test has no real invoices)
+        'environment' => env('ANAF_ENVIRONMENT', 'prod'),
+        'oauth_url' => env('ANAF_OAUTH_URL', 'https://logincert.anaf.ro/anaf-oauth2/v1'),
+        'api_url' => env('ANAF_API_URL', 'https://api.anaf.ro'),
+    ],
+
     'invoice_ocr' => [
         'driver' => env('INVOICE_OCR_DRIVER', 'mock'),
         'ocrspace_api_key' => env('OCRSPACE_API_KEY'),

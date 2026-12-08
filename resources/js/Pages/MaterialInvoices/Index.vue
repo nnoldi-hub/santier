@@ -6,6 +6,9 @@
                 <p class="text-sm text-gray-500 mt-1">{{ pluralize(invoices.total, 'factura inregistrata', 'facturi inregistrate') }}</p>
             </div>
             <div class="flex items-center gap-2">
+                <Link :href="route('material-invoices.inbox')" class="border border-orange-300 text-orange-700 bg-orange-50 px-4 py-2 rounded-lg text-sm font-medium hover:bg-orange-100 transition">
+                    Facturi din SPV
+                </Link>
                 <Link :href="route('material-invoices.import.create')" class="border border-orange-300 text-orange-700 bg-orange-50 px-4 py-2 rounded-lg text-sm font-medium hover:bg-orange-100 transition">
                     Import e-Factura
                 </Link>

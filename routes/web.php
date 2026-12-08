@@ -605,6 +605,14 @@ Route::middleware('auth')->group(function () {
             ->name('quotes.unapprove-internally');
         Route::post('quotes/{quote}/convert', [QuoteController::class, 'convertToProject'])->middleware('permission:quotes.edit|projects.create')->name('quotes.convert');
         Route::post('quotes/{quote}/template', [QuoteController::class, 'saveAsTemplate'])->middleware('permission:quotes.create|quotes.edit')->name('quotes.template.store');
+        Route::get('material-invoices/spv', [\App\Http\Controllers\EFacturaInboxController::class, 'index'])->name('material-invoices.inbox');
+        Route::post('material-invoices/spv/sincronizeaza', [\App\Http\Controllers\EFacturaInboxController::class, 'sync'])->name('material-invoices.inbox.sync');
+        Route::post('material-invoices/spv/{message}/importa', [\App\Http\Controllers\EFacturaInboxController::class, 'import'])->name('material-invoices.inbox.import');
+        Route::post('material-invoices/spv/{message}/ignora', [\App\Http\Controllers\EFacturaInboxController::class, 'ignore'])->name('material-invoices.inbox.ignore');
+        Route::post('material-invoices/spv/{message}/restaureaza', [\App\Http\Controllers\EFacturaInboxController::class, 'restore'])->name('material-invoices.inbox.restore');
+        Route::get('anaf/conectare', [\App\Http\Controllers\AnafConnectionController::class, 'connect'])->name('anaf.connect');
+        Route::get('anaf/callback', [\App\Http\Controllers\AnafConnectionController::class, 'callback'])->name('anaf.callback');
+        Route::delete('anaf/conectare', [\App\Http\Controllers\AnafConnectionController::class, 'disconnect'])->name('anaf.disconnect');
         Route::get('material-invoices/import', [\App\Http\Controllers\EFacturaImportController::class, 'create'])->name('material-invoices.import.create');
         Route::post('material-invoices/import/incarca', [\App\Http\Controllers\EFacturaImportController::class, 'upload'])->name('material-invoices.import.upload');
         Route::get('material-invoices/import/{token}', [\App\Http\Controllers\EFacturaImportController::class, 'show'])

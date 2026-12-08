@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\EFacturaInboxMessage;
 use App\Models\Material;
 use App\Models\MaterialInvoice;
 use App\Models\Project;
@@ -148,6 +149,15 @@ class EFacturaImportController extends Controller
         }
 
         $request->session()->forget('efactura_upload_names.' . $data['token']);
+
+        // Downloaded from SPV: mark the message in Facturi din SPV.
+        EFacturaInboxMessage::query()
+            ->where('tenant_id', $tenantId)
+            ->where('file_path', $storedPath)
+            ->update([
+                'status' => EFacturaInboxMessage::STATUS_IMPORTED,
+                'material_invoice_id' => $invoice->id,
+            ]);
 
         return redirect()
             ->route('material-invoices.edit', $invoice)
