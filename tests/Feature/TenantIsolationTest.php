@@ -21,6 +21,8 @@ use Tests\TestCase;
 
 class TenantIsolationTest extends TestCase
 {
+    // Records of another tenant are hidden by the tenant scope, so they answer
+    // 404 (not found) instead of 403: the app no longer confirms they exist.
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -81,9 +83,10 @@ class TenantIsolationTest extends TestCase
 
         $intruder = $this->actorForTenant(2);
 
-        $this->actingAs($intruder)->get("/tasks/{$task->id}/edit")->assertForbidden();
-        $this->actingAs($intruder)->put("/tasks/{$task->id}", ['title' => 'hacked'])->assertForbidden();
-        $this->actingAs($intruder)->delete("/tasks/{$task->id}")->assertForbidden();
+        $this->actingAs($intruder)->get("/tasks/{$task->id}/edit")->assertNotFound();
+        $this->actingAs($intruder)->put("/tasks/{$task->id}", ['title' => 'hacked'])->assertNotFound();
+        $this->actingAs($intruder)->delete("/tasks/{$task->id}")->assertNotFound();
+        $this->assertDatabaseHas('tasks', ['id' => $task->id]);
         $this->assertDatabaseHas('tasks', ['id' => $task->id, 'title' => 'Task tenant 1']);
     }
 
@@ -98,9 +101,10 @@ class TenantIsolationTest extends TestCase
 
         $intruder = $this->actorForTenant(2);
 
-        $this->actingAs($intruder)->get("/clients/{$client->id}/edit")->assertForbidden();
-        $this->actingAs($intruder)->put("/clients/{$client->id}", ['name' => 'hacked'])->assertForbidden();
-        $this->actingAs($intruder)->delete("/clients/{$client->id}")->assertForbidden();
+        $this->actingAs($intruder)->get("/clients/{$client->id}/edit")->assertNotFound();
+        $this->actingAs($intruder)->put("/clients/{$client->id}", ['name' => 'hacked'])->assertNotFound();
+        $this->actingAs($intruder)->delete("/clients/{$client->id}")->assertNotFound();
+        $this->assertDatabaseHas('clients', ['id' => $client->id]);
     }
 
     public function test_cross_tenant_user_cannot_edit_or_update_team(): void
@@ -113,9 +117,10 @@ class TenantIsolationTest extends TestCase
 
         $intruder = $this->actorForTenant(2);
 
-        $this->actingAs($intruder)->get("/teams/{$team->id}/edit")->assertForbidden();
-        $this->actingAs($intruder)->put("/teams/{$team->id}", ['name' => 'hacked'])->assertForbidden();
-        $this->actingAs($intruder)->delete("/teams/{$team->id}")->assertForbidden();
+        $this->actingAs($intruder)->get("/teams/{$team->id}/edit")->assertNotFound();
+        $this->actingAs($intruder)->put("/teams/{$team->id}", ['name' => 'hacked'])->assertNotFound();
+        $this->actingAs($intruder)->delete("/teams/{$team->id}")->assertNotFound();
+        $this->assertDatabaseHas('teams', ['id' => $team->id]);
     }
 
     public function test_cross_tenant_user_cannot_edit_or_update_contractor(): void
@@ -129,9 +134,10 @@ class TenantIsolationTest extends TestCase
 
         $intruder = $this->actorForTenant(2);
 
-        $this->actingAs($intruder)->get("/contractors/{$contractor->id}/edit")->assertForbidden();
-        $this->actingAs($intruder)->put("/contractors/{$contractor->id}", ['name' => 'hacked'])->assertForbidden();
-        $this->actingAs($intruder)->delete("/contractors/{$contractor->id}")->assertForbidden();
+        $this->actingAs($intruder)->get("/contractors/{$contractor->id}/edit")->assertNotFound();
+        $this->actingAs($intruder)->put("/contractors/{$contractor->id}", ['name' => 'hacked'])->assertNotFound();
+        $this->actingAs($intruder)->delete("/contractors/{$contractor->id}")->assertNotFound();
+        $this->assertDatabaseHas('contractors', ['id' => $contractor->id]);
     }
 
     public function test_cross_tenant_user_cannot_edit_or_update_material(): void
@@ -145,9 +151,10 @@ class TenantIsolationTest extends TestCase
 
         $intruder = $this->actorForTenant(2);
 
-        $this->actingAs($intruder)->get("/materials/{$material->id}/edit")->assertForbidden();
-        $this->actingAs($intruder)->put("/materials/{$material->id}", ['name' => 'hacked'])->assertForbidden();
-        $this->actingAs($intruder)->delete("/materials/{$material->id}")->assertForbidden();
+        $this->actingAs($intruder)->get("/materials/{$material->id}/edit")->assertNotFound();
+        $this->actingAs($intruder)->put("/materials/{$material->id}", ['name' => 'hacked'])->assertNotFound();
+        $this->actingAs($intruder)->delete("/materials/{$material->id}")->assertNotFound();
+        $this->assertDatabaseHas('materials', ['id' => $material->id]);
     }
 
     public function test_cross_tenant_user_cannot_edit_or_update_defect(): void
@@ -164,10 +171,11 @@ class TenantIsolationTest extends TestCase
 
         $intruder = $this->actorForTenant(2);
 
-        $this->actingAs($intruder)->get("/defects/{$defect->id}/edit")->assertForbidden();
-        $this->actingAs($intruder)->put("/defects/{$defect->id}", ['title' => 'hacked'])->assertForbidden();
-        $this->actingAs($intruder)->patch("/defects/{$defect->id}/status", ['status' => 'resolved'])->assertForbidden();
-        $this->actingAs($intruder)->delete("/defects/{$defect->id}")->assertForbidden();
+        $this->actingAs($intruder)->get("/defects/{$defect->id}/edit")->assertNotFound();
+        $this->actingAs($intruder)->put("/defects/{$defect->id}", ['title' => 'hacked'])->assertNotFound();
+        $this->actingAs($intruder)->patch("/defects/{$defect->id}/status", ['status' => 'resolved'])->assertNotFound();
+        $this->actingAs($intruder)->delete("/defects/{$defect->id}")->assertNotFound();
+        $this->assertDatabaseHas('defects', ['id' => $defect->id]);
     }
 
     public function test_cross_tenant_user_cannot_edit_or_update_equipment(): void
@@ -180,9 +188,10 @@ class TenantIsolationTest extends TestCase
 
         $intruder = $this->actorForTenant(2);
 
-        $this->actingAs($intruder)->get("/equipment/{$equipment->id}/edit")->assertForbidden();
-        $this->actingAs($intruder)->put("/equipment/{$equipment->id}", ['name' => 'hacked'])->assertForbidden();
-        $this->actingAs($intruder)->delete("/equipment/{$equipment->id}")->assertForbidden();
+        $this->actingAs($intruder)->get("/equipment/{$equipment->id}/edit")->assertNotFound();
+        $this->actingAs($intruder)->put("/equipment/{$equipment->id}", ['name' => 'hacked'])->assertNotFound();
+        $this->actingAs($intruder)->delete("/equipment/{$equipment->id}")->assertNotFound();
+        $this->assertDatabaseHas('equipment', ['id' => $equipment->id]);
     }
 
     public function test_cross_tenant_user_cannot_edit_or_update_quality_check(): void
@@ -198,10 +207,11 @@ class TenantIsolationTest extends TestCase
 
         $intruder = $this->actorForTenant(2);
 
-        $this->actingAs($intruder)->get("/quality-checks/{$qualityCheck->id}/edit")->assertForbidden();
-        $this->actingAs($intruder)->put("/quality-checks/{$qualityCheck->id}", ['title' => 'hacked'])->assertForbidden();
-        $this->actingAs($intruder)->patch("/quality-checks/{$qualityCheck->id}/status", ['status' => 'passed'])->assertForbidden();
-        $this->actingAs($intruder)->delete("/quality-checks/{$qualityCheck->id}")->assertForbidden();
+        $this->actingAs($intruder)->get("/quality-checks/{$qualityCheck->id}/edit")->assertNotFound();
+        $this->actingAs($intruder)->put("/quality-checks/{$qualityCheck->id}", ['title' => 'hacked'])->assertNotFound();
+        $this->actingAs($intruder)->patch("/quality-checks/{$qualityCheck->id}/status", ['status' => 'passed'])->assertNotFound();
+        $this->actingAs($intruder)->delete("/quality-checks/{$qualityCheck->id}")->assertNotFound();
+        $this->assertDatabaseHas('quality_checks', ['id' => $qualityCheck->id]);
     }
 
     public function test_cross_tenant_user_cannot_edit_or_update_stage_report(): void

@@ -1426,6 +1426,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('account/roles/{role}', [TenantRoleController::class, 'destroy'])->name('account.roles.destroy');
         Route::get('account/audit', [AccessAuditLogController::class, 'index'])->name('account.audit.index');
         Route::get('account/audit/export', [AccessAuditLogController::class, 'exportCsv'])->name('account.audit.export');
+        Route::get('account/istoric', [\App\Http\Controllers\ChangeHistoryController::class, 'index'])->name('account.history.index');
         Route::get('account/notifications', [NotificationCenterController::class, 'index'])->name('account.notifications.index');
 
         Route::middleware('platform.admin')->group(function () {

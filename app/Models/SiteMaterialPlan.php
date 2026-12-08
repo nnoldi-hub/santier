@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SiteMaterialPlan extends Model
 {
+    use BelongsToTenant;
+
     public static array $riskLabels = [
         'low' => 'Scazut',
         'medium' => 'Mediu',

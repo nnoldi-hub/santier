@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTenant;
+use App\Models\Concerns\RecordsChangeHistory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Document extends Model
 {
-    use SoftDeletes;
+    use BelongsToTenant, RecordsChangeHistory, SoftDeletes;
 
     public static array $typeLabels = [
         'contract' => 'Contract',
@@ -86,5 +88,10 @@ class Document extends Model
     public function stage(): BelongsTo
     {
         return $this->belongsTo(ProjectPhase::class, 'stage_id');
+    }
+
+    protected function historyIgnoredAttributes(): array
+    {
+        return ['file_path', 'mime_type', 'file_size'];
     }
 }

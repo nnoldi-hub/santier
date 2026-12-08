@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTenant;
+use App\Models\Concerns\RecordsChangeHistory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SiteStaffTimeEntry extends Model
 {
+    use BelongsToTenant, RecordsChangeHistory;
+
     protected $fillable = [
         'tenant_id',
         'project_id',
@@ -24,5 +28,13 @@ class SiteStaffTimeEntry extends Model
     public function staffPlan(): BelongsTo
     {
         return $this->belongsTo(SiteStaffPlan::class, 'staff_plan_id');
+    }
+
+    public function historyLabel(): string
+    {
+        $date = $this->getAttribute('entry_date');
+        $date = $date instanceof \DateTimeInterface ? $date->format('Y-m-d') : (string) $date;
+
+        return 'Pontaj ' . $date . ', ' . (float) $this->getAttribute('hours_worked') . ' ore';
     }
 }

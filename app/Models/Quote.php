@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTenant;
+use App\Models\Concerns\RecordsChangeHistory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Quote extends Model
 {
-    use SoftDeletes;
+    use BelongsToTenant, RecordsChangeHistory, SoftDeletes;
 
     protected $fillable = [
         'tenant_id',
@@ -63,5 +65,10 @@ class Quote extends Model
     public function internalApprovedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'internal_approved_by');
+    }
+
+    protected function historyIgnoredAttributes(): array
+    {
+        return ['meta'];
     }
 }

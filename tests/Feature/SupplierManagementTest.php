@@ -94,9 +94,9 @@ class SupplierManagementTest extends TestCase
         $this->actingAs($user)->patch("/suppliers/{$otherSupplier->id}", [
             'name' => 'Preluat',
             'active' => true,
-        ])->assertForbidden();
+        ])->assertNotFound();
 
-        $this->actingAs($user)->delete("/suppliers/{$otherSupplier->id}")->assertForbidden();
+        $this->actingAs($user)->delete("/suppliers/{$otherSupplier->id}")->assertNotFound();
 
         $this->assertDatabaseHas('suppliers', ['id' => $otherSupplier->id, 'name' => 'Furnizor Intrus']);
     }

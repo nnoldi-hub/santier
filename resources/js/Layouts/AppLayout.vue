@@ -167,6 +167,7 @@
                         <NavItem :href="routeOrFallback('account.users.index')" :disabled="routeMissing('account.users.index')" :icon="UsersIcon" label="Utilizatori" />
                         <NavItem :href="routeOrFallback('account.roles.index')" :disabled="routeMissing('account.roles.index')" :icon="ShieldCheckIcon" label="Roluri si permisiuni" />
                         <NavItem :href="routeOrFallback('account.audit.index')" :disabled="routeMissing('account.audit.index')" :icon="MagnifyingGlassIcon" label="Audit acces" />
+                        <NavItem :href="routeOrFallback('account.history.index')" :disabled="routeMissing('account.history.index')" :icon="ClockIcon" label="Istoric modificari" />
                         <NavItem :href="routeOrFallback('account.notifications.index')" :disabled="routeMissing('account.notifications.index')" :icon="BellIcon" label="Notificari" />
                         <NavItem :href="routeOrFallback('profile.edit')" :disabled="routeMissing('profile.edit')" :icon="UserCircleIcon" label="Profil" />
                         <NavItem :href="routeOrFallback('billing.index')" :disabled="routeMissing('billing.index')" :icon="CreditCardIcon" label="Plan & Billing" />
@@ -359,6 +360,7 @@ import {
     CheckCircleIcon,
     ClipboardDocumentCheckIcon,
     ClipboardDocumentListIcon,
+    ClockIcon,
     Cog6ToothIcon,
     CreditCardIcon,
     CubeIcon,
@@ -420,7 +422,7 @@ const sectionRoutes = {
     quality: ['defects.index', 'quality-checks.index', 'rapoarte-calitate.index'],
     documents: ['documents.index', 'procese-verbale.index', 'documents.branding.index', 'documente-subcontractori.index'],
     reporting: ['exports.index', 'analytics.index', 'stage-progress.index'],
-    account: ['account.users.index', 'account.roles.index', 'account.audit.index', 'account.notifications.index', 'profile.edit', 'billing.index'],
+    account: ['account.users.index', 'account.roles.index', 'account.audit.index', 'account.history.index', 'account.notifications.index', 'profile.edit', 'billing.index'],
 };
 
 const toggleSection = (name) => {

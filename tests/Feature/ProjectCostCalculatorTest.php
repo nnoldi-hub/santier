@@ -281,6 +281,18 @@ class ProjectCostCalculatorTest extends TestCase
         $this->assertSame(ProjectCostCalculator::HEALTH_OVER_BUDGET, $health['status']);
         $this->assertSame(-1000.0, $health['remaining']);
 
+        // Work far ahead of recorded costs: invoices or timesheets probably missing.
+        $health = ProjectCostCalculator::budgetHealth(850000, 225200, 73);
+        $this->assertSame(ProjectCostCalculator::HEALTH_MISSING_COSTS, $health['status']);
+
+        // Same gap, but too early in the project to tell.
+        $health = ProjectCostCalculator::budgetHealth(100000, 0, 20);
+        $this->assertSame(ProjectCostCalculator::HEALTH_ON_TRACK, $health['status']);
+
+        // Under the 30-point gap: normal.
+        $health = ProjectCostCalculator::budgetHealth(350000, 38800, 40);
+        $this->assertSame(ProjectCostCalculator::HEALTH_ON_TRACK, $health['status']);
+
         // No budget set.
         $health = ProjectCostCalculator::budgetHealth(null, 5000, 50);
         $this->assertNull($health['consumed_pct']);

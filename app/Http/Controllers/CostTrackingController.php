@@ -26,7 +26,9 @@ class CostTrackingController extends Controller
             'actual_total' => round((float) $projects->sum(fn (array $row) => (float) ($row['actual_total'] ?? 0)), 2),
             'over_budget_count' => $projects->where('budget_status', ProjectCostCalculator::HEALTH_OVER_BUDGET)->count(),
             'at_risk_count' => $projects->where('budget_status', ProjectCostCalculator::HEALTH_AT_RISK)->count(),
+            'missing_costs_count' => $projects->where('budget_status', ProjectCostCalculator::HEALTH_MISSING_COSTS)->count(),
             'at_risk_tolerance_pts' => ProjectCostCalculator::AT_RISK_TOLERANCE_PTS,
+            'missing_costs_gap_pts' => ProjectCostCalculator::MISSING_COSTS_GAP_PTS,
         ];
 
         return Inertia::render('CostTracking/Index', [

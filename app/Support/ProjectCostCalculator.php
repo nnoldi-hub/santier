@@ -44,6 +44,7 @@ class ProjectCostCalculator
 
     public const HEALTH_OVER_BUDGET = 'over_budget';
     public const HEALTH_AT_RISK = 'at_risk';
+    public const HEALTH_MISSING_COSTS = 'missing_costs';
     public const HEALTH_ON_TRACK = 'on_track';
     public const HEALTH_NO_BUDGET = 'no_budget';
 
@@ -54,9 +55,18 @@ class ProjectCostCalculator
      */
     public const AT_RISK_TOLERANCE_PTS = 15;
 
+    /**
+     * When work is this many points ahead of recorded spending (and at least
+     * MISSING_COSTS_MIN_PROGRESS done), invoices or timesheets are most likely
+     * missing: real projects rarely run that far under cost.
+     */
+    public const MISSING_COSTS_GAP_PTS = 30;
+    public const MISSING_COSTS_MIN_PROGRESS = 25;
+
     public static array $healthLabels = [
         self::HEALTH_OVER_BUDGET => 'Peste buget',
         self::HEALTH_AT_RISK => 'De verificat',
+        self::HEALTH_MISSING_COSTS => 'Costuri lipsa?',
         self::HEALTH_ON_TRACK => 'In grafic',
         self::HEALTH_NO_BUDGET => 'Fara buget',
     ];
@@ -93,6 +103,12 @@ class ProjectCostCalculator
             $status = self::HEALTH_OVER_BUDGET;
         } elseif ($gapPts !== null && $gapPts >= self::AT_RISK_TOLERANCE_PTS) {
             $status = self::HEALTH_AT_RISK;
+        } elseif (
+            $gapPts !== null
+            && $progressPct >= self::MISSING_COSTS_MIN_PROGRESS
+            && -$gapPts >= self::MISSING_COSTS_GAP_PTS
+        ) {
+            $status = self::HEALTH_MISSING_COSTS;
         } else {
             $status = self::HEALTH_ON_TRACK;
         }

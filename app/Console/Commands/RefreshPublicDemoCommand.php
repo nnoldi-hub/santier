@@ -13,10 +13,12 @@ class RefreshPublicDemoCommand extends Command
 
     public function handle(): int
     {
-        $this->call('db:seed', [
+        // Re-seeding the demo would otherwise fill the change history with
+        // hundreds of "Creat" rows every night.
+        activity()->withoutLogs(fn () => $this->call('db:seed', [
             '--class' => PublicDemoSeeder::class,
             '--force' => true,
-        ]);
+        ]));
 
         $this->info('Public demo account and dataset refreshed.');
 

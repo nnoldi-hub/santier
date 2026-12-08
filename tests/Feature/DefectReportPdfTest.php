@@ -94,7 +94,7 @@ class DefectReportPdfTest extends TestCase
             'priority' => 'high',
         ]);
 
-        $this->actingAs($user)->get("/defects/{$otherDefect->id}/pdf")->assertForbidden();
+        $this->actingAs($user)->get("/defects/{$otherDefect->id}/pdf")->assertNotFound();
         $this->actingAs($user)->get("/defects/report?project_id={$otherProject->id}")->assertNotFound();
     }
 

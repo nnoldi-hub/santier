@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTenant;
+use App\Models\Concerns\RecordsChangeHistory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SiteStaffPlan extends Model
 {
+    use BelongsToTenant, RecordsChangeHistory;
+
     public static array $riskLabels = [
         'low' => 'Scazut',
         'medium' => 'Mediu',
@@ -58,5 +62,10 @@ class SiteStaffPlan extends Model
     public function timeEntries(): HasMany
     {
         return $this->hasMany(SiteStaffTimeEntry::class, 'staff_plan_id')->latest('entry_date');
+    }
+
+    public function historyLabel(): string
+    {
+        return 'Plan personal: ' . ($this->getAttribute('specialty') ?: '#' . $this->getKey());
     }
 }

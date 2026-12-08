@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Scopes\TenantScope;
 use App\Exports\CommercialDashboardWorkbookExport;
 use App\Models\AppSetting;
 use App\Models\AffiliatePartner;
@@ -218,7 +219,7 @@ class AdminController extends Controller
             ->withMax('users', 'last_login_at')
             ->orderByDesc('created_at')
             ->get();
-        $projectCounts = Project::query()
+        $projectCounts = Project::withoutGlobalScope(TenantScope::class)
             ->selectRaw('tenant_id, count(*) as projects_count')
             ->groupBy('tenant_id')
             ->pluck('projects_count', 'tenant_id');
@@ -271,7 +272,7 @@ class AdminController extends Controller
             }
         }
 
-        $warmLeadTenantIds = Project::query()
+        $warmLeadTenantIds = Project::withoutGlobalScope(TenantScope::class)
             ->where('created_at', '>=', now()->subDays(3))
             ->whereIn('tenant_id', $tenants->filter(fn (Tenant $tenant) => $tenant->status === 'active' && ! in_array($tenant->billing_plan, $paidPlans, true))->pluck('id'))
             ->pluck('tenant_id')
@@ -322,14 +323,14 @@ class AdminController extends Controller
             ->get(['id'])
             ->keyBy('id');
 
-        $projectStats = Project::query()
+        $projectStats = Project::withoutGlobalScope(TenantScope::class)
             ->selectRaw('tenant_id, count(*) as total_projects, sum(case when status = ? then 1 else 0 end) as active_projects, max(updated_at) as last_project_activity_at', ['active'])
             ->whereIn('tenant_id', $tenantIds)
             ->groupBy('tenant_id')
             ->get()
             ->keyBy('tenant_id');
 
-        $openDefects = Defect::query()
+        $openDefects = Defect::withoutGlobalScope(TenantScope::class)
             ->selectRaw('tenant_id, count(*) as open_defects')
             ->whereIn('tenant_id', $tenantIds)
             ->whereNotIn('status', ['resolved', 'rejected'])
@@ -589,7 +590,7 @@ class AdminController extends Controller
         $lastLoginAt = $members->pluck('last_login_at')->filter()->map(fn (string $date) => Carbon::parse($date))->sortDesc()->first();
         $activeInLast7Days = $members->filter(fn (array $member) => $member['last_login_days_ago'] !== null && $member['last_login_days_ago'] <= 7)->count();
 
-        $projects = Project::query()
+        $projects = Project::withoutGlobalScope(TenantScope::class)
             ->where('tenant_id', $tenant->id)
             ->select(['id', 'name', 'status', 'created_at', 'updated_at'])
             ->orderByDesc('updated_at')
@@ -597,7 +598,7 @@ class AdminController extends Controller
 
         $lastProject = $projects->first();
 
-        $openDefectsCount = Defect::query()
+        $openDefectsCount = Defect::withoutGlobalScope(TenantScope::class)
             ->where('tenant_id', $tenant->id)
             ->whereNotIn('status', ['resolved', 'rejected'])
             ->count();

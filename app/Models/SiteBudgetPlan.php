@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTenant;
+use App\Models\Concerns\RecordsChangeHistory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SiteBudgetPlan extends Model
 {
+    use BelongsToTenant, RecordsChangeHistory;
+
     public static array $categoryLabels = [
         'labor' => 'Manopera',
         'subcontractors' => 'Subcontractori',

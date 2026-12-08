@@ -28,7 +28,7 @@
             <div class="bg-white border border-gray-200 rounded-xl p-4">
                 <div class="text-xs uppercase tracking-wider text-gray-400 mb-1">Necesita atentie</div>
                 <div class="text-xl font-semibold" :class="attentionCount > 0 ? 'text-red-600' : 'text-gray-800'">{{ attentionCount }}</div>
-                <div class="text-xs text-gray-500 mt-1">{{ summary.over_budget_count || 0 }} peste buget · {{ summary.at_risk_count || 0 }} de verificat</div>
+                <div class="text-xs text-gray-500 mt-1">{{ summary.over_budget_count || 0 }} peste buget · {{ summary.at_risk_count || 0 }} de verificat · {{ summary.missing_costs_count || 0 }} costuri lipsa</div>
             </div>
         </div>
 
@@ -90,6 +90,7 @@
                 <p class="text-xs text-gray-500 mt-3">
                     Bara arata cat din buget s-a cheltuit, iar linia neagra progresul lucrarilor (media etapelor).
                     „De verificat” = costurile au luat-o inainte progresului cu cel putin {{ summary.at_risk_tolerance_pts || 15 }} puncte procentuale.
+                    „Costuri lipsa?” = progresul e cu cel putin {{ summary.missing_costs_gap_pts || 30 }} de puncte inaintea costurilor: probabil lipsesc facturi sau pontaj.
                 </p>
             </div>
         </div>
@@ -108,15 +109,17 @@ const props = defineProps({
     summary: Object,
 });
 
-const statusOrder = { over_budget: 0, at_risk: 1, on_track: 2, no_budget: 3 };
+const statusOrder = { over_budget: 0, at_risk: 1, missing_costs: 2, on_track: 3, no_budget: 4 };
 
-const attentionCount = computed(() => Number(props.summary?.over_budget_count || 0) + Number(props.summary?.at_risk_count || 0));
+const attentionCount = computed(() => Number(props.summary?.over_budget_count || 0) + Number(props.summary?.at_risk_count || 0) + Number(props.summary?.missing_costs_count || 0));
 
 const sortedProjects = computed(() => {
     return [...props.projects].sort((left, right) => {
         const byStatus = (statusOrder[left.budget_status] ?? 9) - (statusOrder[right.budget_status] ?? 9);
         if (byStatus !== 0) return byStatus;
-        return Number(right.budget_gap_pts ?? -999) - Number(left.budget_gap_pts ?? -999);
+        const gapLeft = Math.abs(Number(left.budget_gap_pts ?? 0));
+        const gapRight = Math.abs(Number(right.budget_gap_pts ?? 0));
+        return gapRight - gapLeft;
     });
 });
 
@@ -140,12 +143,14 @@ function clampPct(value) {
 function barClass(status) {
     if (status === 'over_budget') return 'bg-red-500';
     if (status === 'at_risk') return 'bg-amber-500';
+    if (status === 'missing_costs') return 'bg-sky-500';
     return 'bg-emerald-500';
 }
 
 function badgeClass(status) {
     if (status === 'over_budget') return 'bg-red-50 text-red-700';
     if (status === 'at_risk') return 'bg-amber-50 text-amber-700';
+    if (status === 'missing_costs') return 'bg-sky-50 text-sky-700';
     if (status === 'on_track') return 'bg-emerald-50 text-emerald-700';
     return 'bg-gray-100 text-gray-600';
 }

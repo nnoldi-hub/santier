@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTenant;
+use App\Models\Concerns\RecordsChangeHistory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class MaterialInvoice extends Model
 {
-    use SoftDeletes;
+    use BelongsToTenant, RecordsChangeHistory, SoftDeletes;
 
     public static array $paymentStatusLabels = [
         'unpaid' => 'Neplatita',

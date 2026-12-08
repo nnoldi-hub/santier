@@ -10,6 +10,7 @@ use App\Support\ExportChartBuilder;
 use App\Support\ExportDatasetBuilder;
 use App\Support\ExportScheduleCalculator;
 use App\Support\PricingPlan;
+use App\Support\TenantContext;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Mail;
@@ -33,6 +34,14 @@ class RunExportSubscriptionJob implements ShouldQueue
             return;
         }
 
+        // A queued job has no signed-in user: run the export explicitly for
+        // the subscription's tenant, otherwise the datasets would fall back to
+        // the default tenant and could send one client another client's data.
+        TenantContext::runAs((int) $subscription->tenant_id, fn () => $this->runExport($subscription));
+    }
+
+    private function runExport(ExportSubscription $subscription): void
+    {
         $filters = $subscription->filters ?? [];
         $format = strtolower($subscription->format);
         $exportType = $subscription->export_type;
