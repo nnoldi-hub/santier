@@ -246,6 +246,9 @@ class ExportController extends Controller
                 'Cost real total (fara TVA)',
                 'Cost real minus buget',
                 'Marja neta (acceptat minus cost real)',
+                'Progres proiect %',
+                'Buget consumat %',
+                'Stare buget',
             ],
             $projects->map(fn ($row) => [
                 $row['project_id'] ?? '',
@@ -263,6 +266,9 @@ class ExportController extends Controller
                 $row['actual_total'] ?? 0,
                 $row['diff_vs_budget'] ?? '',
                 $row['margin_net'] ?? '',
+                $row['progress_pct'] ?? '',
+                $row['budget_consumed_pct'] ?? '',
+                $row['budget_status_label'] ?? '',
             ])->all()
         );
     }

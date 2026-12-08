@@ -691,6 +691,8 @@ class ExportDatasetBuilder
             $acceptedQuotes = $quotes->where('status', 'accepted');
             $acceptedNet = (float) $acceptedQuotes->sum('total_net');
             $actual = ProjectCostCalculator::actualCosts($project);
+            $progress = ProjectCostCalculator::progressPct($project);
+            $health = ProjectCostCalculator::budgetHealth($budget, $actual['total'], $progress);
 
             // Every comparison below is net vs net (fara TVA). Gross quote
             // totals stay in the row for the CSV, but are never compared with
@@ -710,6 +712,12 @@ class ExportDatasetBuilder
                 'actual_labor' => $actual['labor'],
                 'actual_total' => $actual['total'],
                 'diff_vs_budget' => $budget !== null ? round($actual['total'] - $budget, 2) : null,
+                'progress_pct' => $progress,
+                'budget_consumed_pct' => $health['consumed_pct'],
+                'budget_gap_pts' => $health['gap_pts'],
+                'budget_remaining' => $health['remaining'],
+                'budget_status' => $health['status'],
+                'budget_status_label' => $health['status_label'],
                 'margin_net' => $acceptedQuotes->isNotEmpty() ? round($acceptedNet - $actual['total'], 2) : null,
             ];
         });

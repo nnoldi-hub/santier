@@ -42,6 +42,75 @@ class ProjectCostCalculator
         self::BUDGET_SOURCE_NONE => 'Fara buget',
     ];
 
+    public const HEALTH_OVER_BUDGET = 'over_budget';
+    public const HEALTH_AT_RISK = 'at_risk';
+    public const HEALTH_ON_TRACK = 'on_track';
+    public const HEALTH_NO_BUDGET = 'no_budget';
+
+    /**
+     * How many percentage points spending may run ahead of physical progress
+     * before a project is flagged. Buying materials ahead of the works is
+     * normal, so a small lead is not a warning.
+     */
+    public const AT_RISK_TOLERANCE_PTS = 15;
+
+    public static array $healthLabels = [
+        self::HEALTH_OVER_BUDGET => 'Peste buget',
+        self::HEALTH_AT_RISK => 'De verificat',
+        self::HEALTH_ON_TRACK => 'In grafic',
+        self::HEALTH_NO_BUDGET => 'Fara buget',
+    ];
+
+    /**
+     * Project progress as the app already shows it on the dashboard: the
+     * average progress of the project's phases. Null when there are no phases.
+     */
+    public static function progressPct(Project $project): ?int
+    {
+        $average = $project->phases()->avg('progress_pct');
+
+        return $average === null ? null : (int) round((float) $average);
+    }
+
+    /**
+     * Compares money spent with work done. A project whose costs are early in
+     * the budget is not "under budget" - it is simply early. The useful
+     * signal is spending that runs ahead of progress.
+     *
+     * @return array{consumed_pct: ?float, gap_pts: ?float, remaining: ?float, status: string, status_label: string}
+     */
+    public static function budgetHealth(?float $budget, float $actualTotal, ?int $progressPct): array
+    {
+        if ($budget === null || $budget <= 0) {
+            return self::healthResult(null, null, null, self::HEALTH_NO_BUDGET);
+        }
+
+        $consumedPct = round($actualTotal / $budget * 100, 1);
+        $remaining = round($budget - $actualTotal, 2);
+        $gapPts = $progressPct === null ? null : round($consumedPct - $progressPct, 1);
+
+        if ($actualTotal > $budget) {
+            $status = self::HEALTH_OVER_BUDGET;
+        } elseif ($gapPts !== null && $gapPts >= self::AT_RISK_TOLERANCE_PTS) {
+            $status = self::HEALTH_AT_RISK;
+        } else {
+            $status = self::HEALTH_ON_TRACK;
+        }
+
+        return self::healthResult($consumedPct, $gapPts, $remaining, $status);
+    }
+
+    private static function healthResult(?float $consumedPct, ?float $gapPts, ?float $remaining, string $status): array
+    {
+        return [
+            'consumed_pct' => $consumedPct,
+            'gap_pts' => $gapPts,
+            'remaining' => $remaining,
+            'status' => $status,
+            'status_label' => self::$healthLabels[$status],
+        ];
+    }
+
     /**
      * Actual net costs for a project, optionally limited to one phase.
      *

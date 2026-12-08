@@ -26,14 +26,15 @@
                 <div class="text-xl font-semibold text-gray-800">{{ formatCurrency(summary.actual_total) }}</div>
             </div>
             <div class="bg-white border border-gray-200 rounded-xl p-4">
-                <div class="text-xs uppercase tracking-wider text-gray-400 mb-1">Peste buget</div>
-                <div class="text-xl font-semibold text-red-600">{{ summary.over_budget_count }}</div>
+                <div class="text-xs uppercase tracking-wider text-gray-400 mb-1">Necesita atentie</div>
+                <div class="text-xl font-semibold" :class="attentionCount > 0 ? 'text-red-600' : 'text-gray-800'">{{ attentionCount }}</div>
+                <div class="text-xs text-gray-500 mt-1">{{ summary.over_budget_count || 0 }} peste buget · {{ summary.at_risk_count || 0 }} de verificat</div>
             </div>
         </div>
 
         <div class="bg-white border border-gray-200 rounded-xl p-4 mb-4">
-            <div class="flex items-center justify-between gap-3 mb-3">
-                <h3 class="font-semibold text-sm text-gray-800">Proiecte dupa abaterea fata de buget</h3>
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                <h3 class="font-semibold text-sm text-gray-800">Proiecte dupa riscul de buget</h3>
                 <span class="text-xs text-gray-500">Cost real = facturi materiale + facturi subcontractori + pontaj</span>
             </div>
             <div v-if="projects.length === 0" class="text-sm text-gray-400">Nu exista proiecte pentru tracking.</div>
@@ -45,12 +46,13 @@
                             <th class="py-2 pr-3">Buget</th>
                             <th class="py-2 pr-3">Acceptat</th>
                             <th class="py-2 pr-3">Cost real</th>
-                            <th class="py-2 pr-3">Abatere fata de buget</th>
+                            <th class="py-2 pr-3 min-w-[220px]">Buget consumat vs. progres</th>
+                            <th class="py-2 pr-3">Stare</th>
                             <th class="py-2 pr-3">Marja</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-for="row in sortedProjects" :key="String(row.project_id)" class="border-b last:border-0">
+                        <tr v-for="row in sortedProjects" :key="String(row.project_id)" class="border-b last:border-0 align-top">
                             <td class="py-2 pr-3">
                                 <div class="font-medium text-gray-800">{{ row.project_name }}</div>
                                 <div class="text-xs text-gray-500">{{ pluralize(row.quotes_count, 'oferta', 'oferte') }}</div>
@@ -61,11 +63,34 @@
                                 <div>{{ formatCurrency(row.actual_total) }}</div>
                                 <div class="text-xs text-gray-500">Mat. {{ formatCurrency(row.actual_materials) }} · Subcontr. {{ formatCurrency(row.actual_subcontractors) }} · Manopera {{ formatCurrency(row.actual_labor) }}</div>
                             </td>
-                            <td class="py-2 pr-3 font-medium" :class="diffClass(row.diff_vs_budget)">{{ formatDiff(row.diff_vs_budget) }}</td>
+                            <td class="py-2 pr-3">
+                                <template v-if="row.budget_consumed_pct !== null && row.budget_consumed_pct !== undefined">
+                                    <div class="relative h-2 rounded-full bg-gray-100 mt-1.5">
+                                        <div class="absolute inset-y-0 left-0 rounded-full" :class="barClass(row.budget_status)" :style="{ width: clampPct(row.budget_consumed_pct) + '%' }" />
+                                        <div v-if="row.progress_pct !== null && row.progress_pct !== undefined" class="absolute -top-1 -bottom-1 w-0.5 bg-gray-700" :style="{ left: clampPct(row.progress_pct) + '%' }" :title="'Progres ' + row.progress_pct + '%'" />
+                                    </div>
+                                    <div class="text-xs text-gray-600 mt-1.5">
+                                        {{ formatPct(row.budget_consumed_pct) }} consumat ·
+                                        <span v-if="row.progress_pct !== null && row.progress_pct !== undefined">progres {{ row.progress_pct }}%</span>
+                                        <span v-else>fara etape</span>
+                                    </div>
+                                    <div class="text-xs mt-0.5" :class="Number(row.budget_remaining) < 0 ? 'text-red-600' : 'text-gray-500'">
+                                        {{ Number(row.budget_remaining) < 0 ? 'Depasit cu ' + formatCurrency(Math.abs(row.budget_remaining)) : 'Ramas ' + formatCurrency(row.budget_remaining) }}
+                                    </div>
+                                </template>
+                                <span v-else class="text-xs text-gray-400">Seteaza bugetul proiectului</span>
+                            </td>
+                            <td class="py-2 pr-3">
+                                <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap" :class="badgeClass(row.budget_status)">{{ row.budget_status_label }}</span>
+                            </td>
                             <td class="py-2 pr-3 font-medium" :class="marginClass(row.margin_net)">{{ formatDiff(row.margin_net) }}</td>
                         </tr>
                     </tbody>
                 </table>
+                <p class="text-xs text-gray-500 mt-3">
+                    Bara arata cat din buget s-a cheltuit, iar linia neagra progresul lucrarilor (media etapelor).
+                    „De verificat” = costurile au luat-o inainte progresului cu cel putin {{ summary.at_risk_tolerance_pts || 15 }} puncte procentuale.
+                </p>
             </div>
         </div>
     </AppLayout>
@@ -83,8 +108,16 @@ const props = defineProps({
     summary: Object,
 });
 
+const statusOrder = { over_budget: 0, at_risk: 1, on_track: 2, no_budget: 3 };
+
+const attentionCount = computed(() => Number(props.summary?.over_budget_count || 0) + Number(props.summary?.at_risk_count || 0));
+
 const sortedProjects = computed(() => {
-    return [...props.projects].sort((left, right) => Math.abs(Number(right.diff_vs_budget || 0)) - Math.abs(Number(left.diff_vs_budget || 0)));
+    return [...props.projects].sort((left, right) => {
+        const byStatus = (statusOrder[left.budget_status] ?? 9) - (statusOrder[right.budget_status] ?? 9);
+        if (byStatus !== 0) return byStatus;
+        return Number(right.budget_gap_pts ?? -999) - Number(left.budget_gap_pts ?? -999);
+    });
 });
 
 function formatCurrency(value) {
@@ -96,9 +129,25 @@ function formatDiff(value) {
     return formatCurrency(value);
 }
 
-function diffClass(value) {
-    if (value === null || value === undefined) return 'text-gray-500';
-    return Number(value) > 0 ? 'text-red-600' : 'text-green-600';
+function formatPct(value) {
+    return new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 1 }).format(Number(value || 0)) + '%';
+}
+
+function clampPct(value) {
+    return Math.max(0, Math.min(100, Number(value || 0)));
+}
+
+function barClass(status) {
+    if (status === 'over_budget') return 'bg-red-500';
+    if (status === 'at_risk') return 'bg-amber-500';
+    return 'bg-emerald-500';
+}
+
+function badgeClass(status) {
+    if (status === 'over_budget') return 'bg-red-50 text-red-700';
+    if (status === 'at_risk') return 'bg-amber-50 text-amber-700';
+    if (status === 'on_track') return 'bg-emerald-50 text-emerald-700';
+    return 'bg-gray-100 text-gray-600';
 }
 
 function marginClass(value) {

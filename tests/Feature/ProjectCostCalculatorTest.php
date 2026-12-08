@@ -263,6 +263,53 @@ class ProjectCostCalculatorTest extends TestCase
         });
     }
 
+    public function test_budget_health_compares_spending_with_progress(): void
+    {
+        // Early in the project, little spent: on track, not "under budget".
+        $health = ProjectCostCalculator::budgetHealth(100000, 10000, 5);
+        $this->assertSame(10.0, $health['consumed_pct']);
+        $this->assertSame(ProjectCostCalculator::HEALTH_ON_TRACK, $health['status']);
+        $this->assertSame(90000.0, $health['remaining']);
+
+        // Spending 20 points ahead of progress: needs a look.
+        $health = ProjectCostCalculator::budgetHealth(100000, 50000, 30);
+        $this->assertSame(20.0, $health['gap_pts']);
+        $this->assertSame(ProjectCostCalculator::HEALTH_AT_RISK, $health['status']);
+
+        // Spent more than the budget.
+        $health = ProjectCostCalculator::budgetHealth(100000, 101000, 95);
+        $this->assertSame(ProjectCostCalculator::HEALTH_OVER_BUDGET, $health['status']);
+        $this->assertSame(-1000.0, $health['remaining']);
+
+        // No budget set.
+        $health = ProjectCostCalculator::budgetHealth(null, 5000, 50);
+        $this->assertNull($health['consumed_pct']);
+        $this->assertSame(ProjectCostCalculator::HEALTH_NO_BUDGET, $health['status']);
+    }
+
+    public function test_cost_tracking_flags_spending_ahead_of_progress(): void
+    {
+        $user = $this->createOnboardedUser();
+        [$project, $phase] = $this->seedProject($user);
+        $project->update(['total_budget' => 100000]);
+
+        // Phase is 30% done (set in seedProject), but 60% of the budget is spent.
+        $this->document($project, $phase, 'invoice', 60000);
+
+        $response = $this->actingAs($user)->get('/cost-tracking');
+
+        $response->assertOk();
+        $response->assertInertia(function (Assert $page): void {
+            $page->component('CostTracking/Index')
+                ->where('summary.over_budget_count', 0)
+                ->where('summary.at_risk_count', 1)
+                ->where('projects.0.progress_pct', 30)
+                ->where('projects.0.budget_consumed_pct', 60)
+                ->where('projects.0.budget_status', ProjectCostCalculator::HEALTH_AT_RISK)
+                ->where('projects.0.budget_remaining', 40000);
+        });
+    }
+
     private function document(Project $project, ProjectPhase $phase, string $type, float $amount, ?array $typeData = null, string $paymentStatus = 'unpaid'): Document
     {
         return Document::create([
