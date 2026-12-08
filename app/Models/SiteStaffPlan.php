@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use App\Observers\StaffPlanCostObserver;
 use App\Models\Concerns\BelongsToTenant;
 use App\Models\Concerns\RecordsChangeHistory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+#[ObservedBy(StaffPlanCostObserver::class)]
 class SiteStaffPlan extends Model
 {
     use BelongsToTenant, RecordsChangeHistory;

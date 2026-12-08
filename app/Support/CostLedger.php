@@ -1,0 +1,202 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\CostEntry;
+use App\Models\Document;
+use App\Models\MaterialInvoice;
+use App\Models\Scopes\TenantScope;
+use App\Models\SiteStaffPlan;
+use App\Models\SiteStaffTimeEntry;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * Keeps the cost ledger (cost_entries) in step with the records that carry
+ * actual costs. The rules for what counts as a cost, and for how much, are
+ * the same ones ProjectCostCalculator always used:
+ *
+ * - material invoice: net amount, unless cancelled;
+ * - document: only invoices (ProjectCostCalculator::COST_DOCUMENT_TYPES),
+ *   net of VAT, unless cancelled;
+ * - timesheet entry: hours x the staff plan's hourly rate.
+ */
+class CostLedger
+{
+    public static function sync(Model $source): void
+    {
+        match (true) {
+            $source instanceof MaterialInvoice => self::syncMaterialInvoice($source),
+            $source instanceof Document => self::syncDocument($source),
+            $source instanceof SiteStaffTimeEntry => self::syncTimeEntry($source),
+            $source instanceof SiteStaffPlan => self::syncStaffPlan($source),
+            default => null,
+        };
+    }
+
+    public static function syncMaterialInvoice(MaterialInvoice $invoice): void
+    {
+        if ($invoice->trashed() || $invoice->payment_status === 'cancelled' || ! $invoice->project_id) {
+            self::remove($invoice);
+
+            return;
+        }
+
+        $net = ProjectCostCalculator::materialInvoiceNetAmount($invoice);
+
+        self::write($invoice, [
+            'project_id' => $invoice->project_id,
+            'phase_id' => $invoice->phase_id,
+            'category' => CostEntry::CATEGORY_MATERIALS,
+            'amount_net' => $net,
+            'vat_amount' => $invoice->amount_vat !== null ? (float) $invoice->amount_vat : null,
+            'incurred_on' => $invoice->issue_date,
+            'contractor_id' => null,
+            'description' => $invoice->invoice_no ? 'Factura materiale ' . $invoice->invoice_no : 'Factura materiale',
+        ]);
+    }
+
+    public static function syncDocument(Document $document): void
+    {
+        $isCost = in_array($document->type, ProjectCostCalculator::COST_DOCUMENT_TYPES, true);
+
+        if ($document->trashed() || ! $isCost || $document->payment_status === 'cancelled' || ! $document->project_id) {
+            self::remove($document);
+
+            return;
+        }
+
+        $net = ProjectCostCalculator::documentNetAmount($document);
+
+        self::write($document, [
+            'project_id' => $document->project_id,
+            'phase_id' => $document->stage_id,
+            'category' => CostEntry::CATEGORY_SUBCONTRACTORS,
+            'amount_net' => $net,
+            'vat_amount' => round((float) $document->amount - $net, 2),
+            'incurred_on' => $document->issued_at,
+            'contractor_id' => $document->contractor_id,
+            'description' => $document->title,
+        ]);
+    }
+
+    public static function syncTimeEntry(SiteStaffTimeEntry $entry): void
+    {
+        $plan = SiteStaffPlan::withoutGlobalScope(TenantScope::class)->find($entry->staff_plan_id);
+
+        if (! $plan || ! $entry->project_id) {
+            self::remove($entry);
+
+            return;
+        }
+
+        self::write($entry, [
+            'project_id' => $entry->project_id,
+            'phase_id' => $plan->phase_id,
+            'category' => CostEntry::CATEGORY_LABOR,
+            'amount_net' => round((float) $entry->hours_worked * (float) ($plan->hourly_rate ?? 0), 2),
+            'vat_amount' => null,
+            'incurred_on' => $entry->entry_date,
+            'contractor_id' => $plan->contractor_id,
+            'description' => 'Pontaj ' . ($plan->specialty ?: 'personal'),
+        ]);
+    }
+
+    /**
+     * A staff plan's hourly rate or phase changes the value or placement of
+     * every timesheet entry recorded on it.
+     */
+    public static function syncStaffPlan(SiteStaffPlan $plan): void
+    {
+        SiteStaffTimeEntry::withoutGlobalScope(TenantScope::class)
+            ->where('staff_plan_id', $plan->id)
+            ->get()
+            ->each(fn (SiteStaffTimeEntry $entry) => self::syncTimeEntry($entry));
+    }
+
+    /**
+     * Deleting a staff plan deletes its timesheet entries at database level
+     * (foreign key cascade), without model events, so their ledger rows are
+     * removed here.
+     */
+    public static function removeStaffPlanEntries(SiteStaffPlan $plan): void
+    {
+        $entryIds = SiteStaffTimeEntry::withoutGlobalScope(TenantScope::class)
+            ->where('staff_plan_id', $plan->id)
+            ->pluck('id');
+
+        if ($entryIds->isEmpty()) {
+            return;
+        }
+
+        CostEntry::withoutGlobalScope(TenantScope::class)
+            ->where('source_type', (new SiteStaffTimeEntry())->getMorphClass())
+            ->whereIn('source_id', $entryIds)
+            ->delete();
+    }
+
+    public static function remove(Model $source): void
+    {
+        CostEntry::withoutGlobalScope(TenantScope::class)
+            ->where('source_type', $source->getMorphClass())
+            ->where('source_id', $source->getKey())
+            ->delete();
+    }
+
+    /**
+     * Rebuilds the ledger from the source records: writes or corrects every
+     * row and removes rows whose source no longer counts as a cost. Safe to
+     * run at any time; it only ever converges on the source data.
+     *
+     * @return array{written: int, removed: int}
+     */
+    public static function rebuild(?int $tenantId = null): array
+    {
+        $written = 0;
+        $seen = [];
+
+        $sources = [
+            MaterialInvoice::class => fn () => MaterialInvoice::withoutGlobalScope(TenantScope::class)->withTrashed(),
+            Document::class => fn () => Document::withoutGlobalScope(TenantScope::class)->withTrashed()->whereIn('type', ProjectCostCalculator::COST_DOCUMENT_TYPES),
+            SiteStaffTimeEntry::class => fn () => SiteStaffTimeEntry::withoutGlobalScope(TenantScope::class),
+        ];
+
+        foreach ($sources as $class => $queryFactory) {
+            $morph = (new $class())->getMorphClass();
+
+            $queryFactory()
+                ->when($tenantId, fn ($query) => $query->where('tenant_id', $tenantId))
+                ->orderBy('id')
+                ->chunkById(500, function ($records) use (&$written, &$seen, $morph) {
+                    foreach ($records as $record) {
+                        self::sync($record);
+                        $seen[$morph][$record->getKey()] = true;
+                        $written++;
+                    }
+                });
+        }
+
+        // Rows whose source record is gone (deleted outside the app's models).
+        $removed = 0;
+        CostEntry::withoutGlobalScope(TenantScope::class)
+            ->when($tenantId, fn ($query) => $query->where('tenant_id', $tenantId))
+            ->orderBy('id')
+            ->chunkById(500, function ($entries) use (&$removed, $seen) {
+                foreach ($entries as $entry) {
+                    if (! isset($seen[$entry->source_type][$entry->source_id])) {
+                        $entry->delete();
+                        $removed++;
+                    }
+                }
+            });
+
+        return ['written' => $written, 'removed' => $removed];
+    }
+
+    private static function write(Model $source, array $attributes): void
+    {
+        CostEntry::withoutGlobalScope(TenantScope::class)->updateOrCreate(
+            ['source_type' => $source->getMorphClass(), 'source_id' => $source->getKey()],
+            array_merge($attributes, ['tenant_id' => $source->getAttribute('tenant_id')])
+        );
+    }
+}

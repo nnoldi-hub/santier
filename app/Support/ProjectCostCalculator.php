@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\CostEntry;
 use App\Models\Document;
 use App\Models\MaterialInvoice;
 use App\Models\Project;
@@ -142,6 +143,37 @@ class ProjectCostCalculator
      * @return array{materials: float, subcontractors: float, labor: float, total: float}
      */
     public static function actualCosts(Project $project, ?int $phaseId = null): array
+    {
+        // Read from the cost ledger, which the source records keep up to date
+        // (see CostLedger). The per-source methods below compute the same
+        // figures straight from the source tables and are used to verify it.
+        $totals = CostEntry::query()
+            ->where('tenant_id', $project->tenant_id)
+            ->where('project_id', $project->id)
+            ->when($phaseId !== null, fn ($query) => $query->where('phase_id', $phaseId))
+            ->selectRaw('category, SUM(amount_net) as total')
+            ->groupBy('category')
+            ->pluck('total', 'category');
+
+        $materials = (float) ($totals[CostEntry::CATEGORY_MATERIALS] ?? 0);
+        $subcontractors = (float) ($totals[CostEntry::CATEGORY_SUBCONTRACTORS] ?? 0);
+        $labor = (float) ($totals[CostEntry::CATEGORY_LABOR] ?? 0);
+
+        return [
+            'materials' => round($materials, 2),
+            'subcontractors' => round($subcontractors, 2),
+            'labor' => round($labor, 2),
+            'total' => round($materials + $subcontractors + $labor, 2),
+        ];
+    }
+
+    /**
+     * Same figures as actualCosts(), computed straight from the source
+     * tables instead of the ledger. Used to check the ledger is in step.
+     *
+     * @return array{materials: float, subcontractors: float, labor: float, total: float}
+     */
+    public static function actualCostsFromSources(Project $project, ?int $phaseId = null): array
     {
         $materials = self::actualMaterialsCost($project, $phaseId);
         $subcontractors = self::actualDocumentsCost($project, $phaseId);
