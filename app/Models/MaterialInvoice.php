@@ -45,8 +45,9 @@ class MaterialInvoice extends Model
     ];
 
     protected $casts = [
-        'issue_date' => 'date',
-        'due_date' => 'date',
+        // Y-m-d in JSON: what <input type="date"> and the invoice list expect.
+        'issue_date' => 'date:Y-m-d',
+        'due_date' => 'date:Y-m-d',
         'amount_net' => 'decimal:2',
         'amount_vat' => 'decimal:2',
         'amount_total' => 'decimal:2',

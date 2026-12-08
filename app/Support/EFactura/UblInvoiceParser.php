@@ -40,6 +40,11 @@ class UblInvoiceParser
         'XPX' => 'palet',
         'XBG' => 'sac',
         'XRO' => 'rola',
+        'XPP' => 'buc',
+        'XBX' => 'cutie',
+        'XCT' => 'bax',
+        'XSA' => 'sac',
+        'XDR' => 'tambur',
         'KMT' => 'km',
     ];
 

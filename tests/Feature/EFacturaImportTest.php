@@ -53,6 +53,25 @@ class EFacturaImportTest extends TestCase
         $this->assertSame(3750.0, $rebar['amount_net']);
     }
 
+    public function test_packaging_unit_codes_are_translated(): void
+    {
+        $xml = str_replace('unitCode="H87">1</cbc:InvoicedQuantity>', 'unitCode="XPP">1</cbc:InvoicedQuantity>', file_get_contents($this->fixture('factura-materiale.xml')));
+
+        $this->assertSame('buc', UblInvoiceParser::parseXml($xml)['lines'][2]['unit']);
+    }
+
+    public function test_edit_form_receives_dates_in_the_format_date_inputs_accept(): void
+    {
+        Storage::fake('local');
+        [$user, $project] = $this->seedContext();
+        $invoice = $this->importFixture($user, $project, 'factura-materiale.xml');
+
+        $this->actingAs($user)->get(route('material-invoices.edit', $invoice))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('invoice.issue_date', '2026-11-24')
+                ->where('invoice.due_date', '2026-12-24'));
+    }
+
     public function test_parser_reads_credit_notes_as_negative_amounts(): void
     {
         $note = UblInvoiceParser::parseFile($this->fixture('nota-credit.xml'));
