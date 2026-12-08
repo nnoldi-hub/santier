@@ -14,6 +14,10 @@ use App\Models\Project;
 use App\Models\ProjectPhase;
 use App\Models\QualityCheck;
 use App\Models\Quote;
+use App\Models\QuoteItem;
+use App\Models\SiteStaffPlan;
+use App\Models\SiteStaffTimeEntry;
+use App\Support\ProjectBudgetBuilder;
 use App\Models\StageEquipment;
 use App\Models\StageReport;
 use App\Models\StageTask;
@@ -589,6 +593,170 @@ class PublicDemoSeeder extends Seeder
         ]);
 
         $this->seedAdditionalDemoProjects($demoTenantId, $demoUser, $marker, $supplierContractor, $finishesContractor);
+        $this->seedCostControlScenario($demoTenantId, $demoUser, $marker);
+    }
+
+    /**
+     * Cost control scenario for demos: accepted quotes with cost lines per
+     * phase (from which the budget per phase is generated), timesheets and
+     * extra invoices, so Cost tracking shows one project of each kind:
+     *
+     * - Renovare Office Park - Corp A: in grafic (cheltuieli in linie cu progresul)
+     * - Constructie Hala Industriala - Faza 1: de verificat (cheltuieli peste progres)
+     * - Finisaje Apartamente Bloc Nou - Etapa 2: peste buget
+     * - Amenajare Showroom / Modernizare Instalatii: costuri lipsa (fara facturi la progres > 25%)
+     *
+     * All amounts are net (fara TVA). Quote sell totals stay as seeded above;
+     * cost lines sit 15-23% under them, a realistic margin.
+     */
+    private function seedCostControlScenario(int $demoTenantId, User $demoUser, string $marker): void
+    {
+        $scenarios = [
+            'Renovare Office Park - Corp A' => [
+                'quote_title' => 'Deviz lucrari etapa instalatii',
+                'lines' => [
+                    ['Instalatii electrice si HVAC', 'material', 'Cablu, tablouri si aparataj', 30000],
+                    ['Instalatii electrice si HVAC', 'labor', 'Manopera instalatii electrice', 26000],
+                    ['Finisaje receptie si sali meeting', 'material', 'Glet, vopsea, pardoseala LVT', 22000],
+                    ['Finisaje receptie si sali meeting', 'labor', 'Manopera finisaje', 18000],
+                ],
+                'timesheet' => ['Instalatii electrice si HVAC', 'Electricieni', 2, 45, [40, 40, 40]],
+                'material_invoices' => [],
+            ],
+            'Constructie Hala Industriala - Faza 1' => [
+                'quote_title' => 'Deviz structura de rezistenta',
+                'lines' => [
+                    ['Demolare structuri existente', 'subcontractor', 'Demolare si evacuare moloz', 55000],
+                    ['Demolare structuri existente', 'equipment', 'Excavator si transport', 20000],
+                    ['Structura de rezistenta si fundatie', 'material', 'Beton, armatura, cofraje', 190000],
+                    ['Structura de rezistenta si fundatie', 'labor', 'Manopera structura', 85000],
+                    ['Structura de rezistenta si fundatie', 'subcontractor', 'Pompare beton si topografie', 50000],
+                ],
+                'timesheet' => ['Structura de rezistenta si fundatie', 'Fierari betonisti', 5, 50, [20, 20, 20, 20, 20]],
+                'material_invoices' => [
+                    ['Structura de rezistenta si fundatie', 'DEMO-HALA-BETON-02', 'Beton C25/30 - turnare fundatii', 110000, 'unpaid'],
+                ],
+            ],
+            'Finisaje Apartamente Bloc Nou - Etapa 2' => [
+                'quote_title' => 'Deviz finisaje apartamente etapa 2',
+                'lines' => [
+                    ['Gleturi si zugraveli apartamente', 'material', 'Glet, amorsa, vopsea', 25000],
+                    ['Gleturi si zugraveli apartamente', 'labor', 'Manopera gleturi si zugraveli', 45000],
+                    ['Montaj pardoseli si tamplarie interioara', 'material', 'Parchet si usi interioare', 35000],
+                    ['Montaj pardoseli si tamplarie interioara', 'subcontractor', 'Montaj tamplarie', 20000],
+                ],
+                'timesheet' => null,
+                'material_invoices' => [],
+            ],
+        ];
+
+        foreach ($scenarios as $projectName => $scenario) {
+            $project = Project::query()
+                ->where('tenant_id', $demoTenantId)
+                ->where('name', $projectName)
+                ->where('notes', 'like', '%' . $marker . '%')
+                ->first();
+
+            if (! $project) {
+                continue;
+            }
+
+            $phases = ProjectPhase::query()
+                ->where('project_id', $project->id)
+                ->get()
+                ->keyBy('name');
+
+            $quote = Quote::query()
+                ->where('project_id', $project->id)
+                ->where('title', $scenario['quote_title'])
+                ->where('status', 'accepted')
+                ->first();
+
+            if ($quote) {
+                $sellTotal = (float) $quote->total_net;
+                $costTotal = array_sum(array_column($scenario['lines'], 3));
+
+                foreach ($scenario['lines'] as $index => [$stage, $type, $name, $cost]) {
+                    // Sell price spread over lines in proportion to cost, so
+                    // the quote's own total is unchanged.
+                    $sell = $costTotal > 0 ? round($sellTotal * $cost / $costTotal, 2) : $cost;
+
+                    QuoteItem::create([
+                        'tenant_id' => $demoTenantId,
+                        'quote_id' => $quote->id,
+                        'item_type' => $type,
+                        'name' => $name,
+                        'stage_name' => $stage,
+                        'stage_order' => $index + 1,
+                        'unit' => 'lot',
+                        'quantity' => 1,
+                        'cost_unit_price' => $cost,
+                        'sell_unit_price' => $sell,
+                        'line_cost_total' => $cost,
+                        'line_sell_total' => $sell,
+                        'sort_order' => $index + 1,
+                    ]);
+                }
+
+                ProjectBudgetBuilder::fromQuote($quote, $demoUser->id);
+            }
+
+            if ($scenario['timesheet'] && isset($phases[$scenario['timesheet'][0]])) {
+                [$stage, $specialty, $headcount, $rate, $weeklyHours] = $scenario['timesheet'];
+
+                $plan = SiteStaffPlan::create([
+                    'tenant_id' => $demoTenantId,
+                    'project_id' => $project->id,
+                    'phase_id' => $phases[$stage]->id,
+                    'specialty' => $specialty,
+                    'planned_headcount' => $headcount,
+                    'planned_start' => now()->subWeeks(count($weeklyHours))->toDateString(),
+                    'planned_end' => now()->addWeeks(2)->toDateString(),
+                    'hourly_rate' => $rate,
+                    'risk_level' => 'low',
+                    'notes' => $marker,
+                ]);
+
+                foreach ($weeklyHours as $weekIndex => $hours) {
+                    SiteStaffTimeEntry::create([
+                        'tenant_id' => $demoTenantId,
+                        'project_id' => $project->id,
+                        'staff_plan_id' => $plan->id,
+                        'entry_date' => now()->subWeeks(count($weeklyHours) - $weekIndex)->toDateString(),
+                        'hours_worked' => $hours * $headcount,
+                        'notes' => 'Pontaj saptamanal ' . $marker,
+                    ]);
+                }
+            }
+
+            foreach ($scenario['material_invoices'] as [$stage, $invoiceNo, $label, $net, $status]) {
+                if (! isset($phases[$stage])) {
+                    continue;
+                }
+
+                $material = Material::query()
+                    ->where('tenant_id', $demoTenantId)
+                    ->where('code', 'like', 'DEMO-%')
+                    ->orderBy('id')
+                    ->first();
+
+                MaterialInvoice::create([
+                    'tenant_id' => $demoTenantId,
+                    'project_id' => $project->id,
+                    'phase_id' => $phases[$stage]->id,
+                    'material_id' => $material?->id,
+                    'supplier_name' => 'Betoane Demo SRL',
+                    'invoice_no' => $invoiceNo,
+                    'issue_date' => now()->subDays(6)->toDateString(),
+                    'due_date' => now()->addDays(24)->toDateString(),
+                    'amount_net' => $net,
+                    'amount_vat' => round($net * 0.21, 2),
+                    'amount_total' => round($net * 1.21, 2),
+                    'payment_status' => $status,
+                    'notes' => $label . ' ' . $marker,
+                ]);
+            }
+        }
     }
 
     /**
