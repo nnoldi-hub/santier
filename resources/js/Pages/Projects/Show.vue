@@ -648,7 +648,7 @@
                     </div>
 
                     <div class="md:col-span-2">
-                        <label class="block text-xs text-gray-600 mb-1">Valoare achiziție (RON) *</label>
+                        <label class="block text-xs text-gray-600 mb-1">Valoare achiziție, fără TVA (RON) *</label>
                         <input v-model="budgetAlertForm.purchase_amount" type="number" min="0" step="0.01" class="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="ex: 12500" />
                     </div>
                 </div>
@@ -691,6 +691,13 @@
                             </div>
                         </div>
                     </div>
+
+                    <p class="text-xs text-gray-500 mb-3">
+                        Buget etapa: {{ fmtCur(budgetAlertState.result.stage_budget || 0) }}
+                        <span v-if="budgetAlertState.result.stage_budget_source_label">({{ budgetAlertState.result.stage_budget_source_label }})</span>
+                        · Cost real etapa pana acum: {{ fmtCur(budgetAlertState.result.current_stage_cost || 0) }}
+                        · Sume fara TVA
+                    </p>
 
                     <div class="border rounded-lg p-3 text-sm" :class="recommendationTone(budgetAlertState.result)">
                         <div class="font-semibold mb-1">Recomandare AI</div>

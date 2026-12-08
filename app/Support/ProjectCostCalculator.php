@@ -1,0 +1,240 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Document;
+use App\Models\MaterialInvoice;
+use App\Models\Project;
+use App\Models\ProjectPhase;
+use App\Models\Quote;
+use App\Models\SiteBudgetPlan;
+use App\Models\SiteEquipmentPlan;
+use App\Models\SiteMaterialPlan;
+use App\Models\SiteStaffPlan;
+use App\Models\SiteStaffTimeEntry;
+
+/**
+ * Single source of truth for project cost figures.
+ *
+ * Every amount returned here is NET (fara TVA), so budget, quotes and actual
+ * costs can be compared directly. Before this class, the cost screens mixed
+ * gross invoice totals with net quotes/plans and summed every document type
+ * (contracts and offers included) as spent money.
+ */
+class ProjectCostCalculator
+{
+    /**
+     * Document types that represent money actually owed/spent. Contracts,
+     * offers, estimates, delivery notes and the rest carry an amount for
+     * reference only and must never be counted as cost.
+     */
+    public const COST_DOCUMENT_TYPES = ['invoice', 'resource_invoice'];
+
+    public const BUDGET_SOURCE_SITE_PLAN = 'site_plan';
+    public const BUDGET_SOURCE_QUOTE = 'accepted_quote';
+    public const BUDGET_SOURCE_EQUAL_SPLIT = 'equal_split';
+    public const BUDGET_SOURCE_NONE = 'none';
+
+    public static array $budgetSourceLabels = [
+        self::BUDGET_SOURCE_SITE_PLAN => 'Plan de santier',
+        self::BUDGET_SOURCE_QUOTE => 'Oferta acceptata',
+        self::BUDGET_SOURCE_EQUAL_SPLIT => 'Buget proiect impartit egal pe etape',
+        self::BUDGET_SOURCE_NONE => 'Fara buget',
+    ];
+
+    /**
+     * Actual net costs for a project, optionally limited to one phase.
+     *
+     * Equipment is not included: the app records equipment reservations
+     * (planned), not real equipment hours, so there is no actual figure yet.
+     *
+     * @return array{materials: float, subcontractors: float, labor: float, total: float}
+     */
+    public static function actualCosts(Project $project, ?int $phaseId = null): array
+    {
+        $materials = self::actualMaterialsCost($project, $phaseId);
+        $subcontractors = self::actualDocumentsCost($project, $phaseId);
+        $labor = self::actualLaborCost($project, $phaseId);
+
+        return [
+            'materials' => round($materials, 2),
+            'subcontractors' => round($subcontractors, 2),
+            'labor' => round($labor, 2),
+            'total' => round($materials + $subcontractors + $labor, 2),
+        ];
+    }
+
+    public static function actualMaterialsCost(Project $project, ?int $phaseId = null): float
+    {
+        return (float) MaterialInvoice::query()
+            ->where('tenant_id', $project->tenant_id)
+            ->where('project_id', $project->id)
+            ->when($phaseId !== null, fn ($query) => $query->where('phase_id', $phaseId))
+            ->where(function ($query) {
+                $query->whereNull('payment_status')->orWhere('payment_status', '!=', 'cancelled');
+            })
+            ->get(['amount_net', 'amount_vat', 'amount_total'])
+            ->sum(fn (MaterialInvoice $invoice) => self::materialInvoiceNetAmount($invoice));
+    }
+
+    public static function actualDocumentsCost(Project $project, ?int $phaseId = null): float
+    {
+        return (float) Document::query()
+            ->where('tenant_id', $project->tenant_id)
+            ->where('project_id', $project->id)
+            ->whereIn('type', self::COST_DOCUMENT_TYPES)
+            ->when($phaseId !== null, fn ($query) => $query->where('stage_id', $phaseId))
+            ->where(function ($query) {
+                $query->whereNull('payment_status')->orWhere('payment_status', '!=', 'cancelled');
+            })
+            ->get(['id', 'type', 'amount', 'type_data'])
+            ->sum(fn (Document $document) => self::documentNetAmount($document));
+    }
+
+    public static function actualLaborCost(Project $project, ?int $phaseId = null): float
+    {
+        return (float) SiteStaffTimeEntry::query()
+            ->where('tenant_id', $project->tenant_id)
+            ->where('project_id', $project->id)
+            ->when($phaseId !== null, function ($query) use ($phaseId) {
+                $query->whereHas('staffPlan', fn ($planQuery) => $planQuery->where('phase_id', $phaseId));
+            })
+            ->with('staffPlan:id,hourly_rate')
+            ->get(['id', 'staff_plan_id', 'hours_worked'])
+            ->sum(fn (SiteStaffTimeEntry $entry) => (float) $entry->hours_worked * (float) ($entry->staffPlan?->hourly_rate ?? 0));
+    }
+
+    /**
+     * Net value of a cost document.
+     *
+     * - resource_invoice: the amount is generated from the order (unit price x
+     *   quantity), which is already net.
+     * - invoice: the form stores a separate VAT %, so "Suma" is treated as the
+     *   total with VAT and the VAT is taken out. Without a VAT % the amount is
+     *   used as entered.
+     */
+    public static function documentNetAmount(Document $document): float
+    {
+        $amount = (float) ($document->amount ?? 0);
+
+        if ($document->type !== 'invoice') {
+            return $amount;
+        }
+
+        $vatPct = $document->type_data['tva_pct'] ?? null;
+
+        if (! is_numeric($vatPct) || (float) $vatPct <= 0) {
+            return $amount;
+        }
+
+        return round($amount / (1 + ((float) $vatPct / 100)), 2);
+    }
+
+    public static function materialInvoiceNetAmount(MaterialInvoice $invoice): float
+    {
+        if ($invoice->amount_net !== null) {
+            return (float) $invoice->amount_net;
+        }
+
+        return max(0, (float) ($invoice->amount_total ?? 0) - (float) ($invoice->amount_vat ?? 0));
+    }
+
+    /**
+     * Net cost budget for one phase, from the most specific source available:
+     *
+     * 1. the site plan for that phase (labour, materials, equipment, manual lines);
+     * 2. the cost lines of the latest accepted quote whose WBS stage matches the phase name;
+     * 3. the project budget split equally across phases (the old behaviour, kept as last resort).
+     *
+     * @return array{amount: float, source: string, source_label: string}
+     */
+    public static function phaseBudget(Project $project, ProjectPhase $phase): array
+    {
+        $fromPlan = self::phasePlannedCost($project, $phase);
+        if ($fromPlan > 0) {
+            return self::budgetResult($fromPlan, self::BUDGET_SOURCE_SITE_PLAN);
+        }
+
+        $fromQuote = self::phaseQuoteCost($project, $phase);
+        if ($fromQuote > 0) {
+            return self::budgetResult($fromQuote, self::BUDGET_SOURCE_QUOTE);
+        }
+
+        $projectBudget = (float) ($project->total_budget ?? 0);
+        if ($projectBudget > 0) {
+            $phaseCount = max(1, (int) $project->phases()->count());
+
+            return self::budgetResult($projectBudget / $phaseCount, self::BUDGET_SOURCE_EQUAL_SPLIT);
+        }
+
+        return self::budgetResult(0, self::BUDGET_SOURCE_NONE);
+    }
+
+    public static function phasePlannedCost(Project $project, ProjectPhase $phase): float
+    {
+        $labor = SiteStaffPlan::query()
+            ->where('project_id', $project->id)
+            ->where('phase_id', $phase->id)
+            ->get()
+            ->sum(fn (SiteStaffPlan $plan) => LaborCostEstimator::estimate($plan));
+
+        $materials = SiteMaterialPlan::query()
+            ->where('project_id', $project->id)
+            ->where('phase_id', $phase->id)
+            ->get(['planned_quantity', 'unit_price'])
+            ->sum(fn (SiteMaterialPlan $plan) => (float) $plan->planned_quantity * (float) ($plan->unit_price ?? 0));
+
+        $equipment = SiteEquipmentPlan::query()
+            ->where('project_id', $project->id)
+            ->where('phase_id', $phase->id)
+            ->with('equipment:id,cost_per_hour')
+            ->get()
+            ->sum(fn (SiteEquipmentPlan $plan) => EquipmentCostEstimator::estimate($plan));
+
+        // Same rule as the site organisation budget summary: a manual "labor"
+        // line would double-count the staff plan estimate.
+        $manual = (float) SiteBudgetPlan::query()
+            ->where('project_id', $project->id)
+            ->where('phase_id', $phase->id)
+            ->where('category', '!=', 'labor')
+            ->sum('estimated_cost');
+
+        return round($labor + $materials + $equipment + $manual, 2);
+    }
+
+    public static function phaseQuoteCost(Project $project, ProjectPhase $phase): float
+    {
+        $quote = Quote::query()
+            ->where('tenant_id', $project->tenant_id)
+            ->where('project_id', $project->id)
+            ->where('status', 'accepted')
+            ->latest('accepted_at')
+            ->latest('id')
+            ->with('items')
+            ->first();
+
+        if (! $quote) {
+            return 0.0;
+        }
+
+        $phaseName = self::normalizeName($phase->name);
+
+        return round((float) $quote->items
+            ->filter(fn ($item) => self::normalizeName((string) ($item->stage_name ?? '')) === $phaseName)
+            ->sum(fn ($item) => (float) ($item->line_cost_total ?? 0)), 2);
+    }
+
+    private static function budgetResult(float $amount, string $source): array
+    {
+        return [
+            'amount' => round($amount, 2),
+            'source' => $source,
+            'source_label' => self::$budgetSourceLabels[$source],
+        ];
+    }
+
+    private static function normalizeName(string $value): string
+    {
+        return mb_strtolower(trim(preg_replace('/\s+/u', ' ', $value) ?? ''));
+    }
+}

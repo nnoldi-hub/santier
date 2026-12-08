@@ -14,6 +14,7 @@ use App\Models\SiteStaffPlan;
 use App\Models\StageTask;
 use App\Models\TaskTemplate;
 use App\Support\InvoiceOcrService;
+use App\Support\ProjectCostCalculator;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -476,23 +477,15 @@ class ProjectAiToolsController extends Controller
 
         $purchaseAmount = (float) $validated['purchase_amount'];
 
-        $currentStageDocumentsCost = (float) Document::query()
-            ->where('tenant_id', $tenantId)
-            ->where('project_id', $project->id)
-            ->where('stage_id', $stage->id)
-            ->sum('amount');
+        // All figures are net (fara TVA) and come from the shared calculator, so
+        // this alert agrees with the cost tracking screen and the site plan.
+        $stageCosts = ProjectCostCalculator::actualCosts($project, (int) $stage->id);
+        $projectCosts = ProjectCostCalculator::actualCosts($project);
+        $stageBudgetInfo = ProjectCostCalculator::phaseBudget($project, $stage);
 
-        $currentStageMaterialsCost = (float) MaterialInvoice::query()
-            ->where('tenant_id', $tenantId)
-            ->where('project_id', $project->id)
-            ->where('phase_id', $stage->id)
-            ->sum('amount_total');
-
-        $currentStageCost = $currentStageDocumentsCost + $currentStageMaterialsCost;
-
-        $projectPhaseCount = max(1, (int) $project->phases()->count());
+        $currentStageCost = $stageCosts['total'];
+        $stageBudget = $stageBudgetInfo['amount'];
         $projectBudget = (float) ($project->total_budget ?? 0);
-        $stageBudget = $projectBudget > 0 ? ($projectBudget / $projectPhaseCount) : 0;
 
         $predictedStageCost = $currentStageCost + $purchaseAmount;
         $stageOverrunAmount = max(0, $predictedStageCost - $stageBudget);
@@ -500,17 +493,7 @@ class ProjectAiToolsController extends Controller
             ? round(($stageOverrunAmount / $stageBudget) * 100, 2)
             : 0;
 
-        $currentProjectDocumentsCost = (float) Document::query()
-            ->where('tenant_id', $tenantId)
-            ->where('project_id', $project->id)
-            ->sum('amount');
-
-        $currentProjectMaterialsCost = (float) MaterialInvoice::query()
-            ->where('tenant_id', $tenantId)
-            ->where('project_id', $project->id)
-            ->sum('amount_total');
-
-        $predictedProjectCost = $currentProjectDocumentsCost + $currentProjectMaterialsCost + $purchaseAmount;
+        $predictedProjectCost = $projectCosts['total'] + $purchaseAmount;
         $projectOverrunAmount = max(0, $predictedProjectCost - $projectBudget);
         $profitImpactAmount = -1 * $projectOverrunAmount;
         $profitImpactPct = $projectBudget > 0
@@ -530,9 +513,13 @@ class ProjectAiToolsController extends Controller
                 'purchase_source' => $validated['purchase_source'] ?? 'other',
                 'current_stage_cost' => round($currentStageCost, 2),
                 'stage_budget' => round($stageBudget, 2),
+                'stage_budget_source' => $stageBudgetInfo['source'],
+                'stage_budget_source_label' => $stageBudgetInfo['source_label'],
+                'stage_cost_breakdown' => $stageCosts,
                 'predicted_stage_cost' => round($predictedStageCost, 2),
                 'stage_overrun_amount' => round($stageOverrunAmount, 2),
                 'stage_overrun_pct' => $stageOverrunPct,
+                'current_project_cost' => $projectCosts['total'],
                 'predicted_project_cost' => round($predictedProjectCost, 2),
                 'project_budget' => round($projectBudget, 2),
                 'project_overrun_amount' => round($projectOverrunAmount, 2),

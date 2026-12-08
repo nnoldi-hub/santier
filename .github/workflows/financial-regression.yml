@@ -46,5 +46,9 @@ jobs:
             tests/Feature/DocumentsTest.php \
             tests/Feature/MaterialInvoicesTest.php \
             tests/Feature/CostTrackingTest.php \
+            tests/Feature/ProjectCostCalculatorTest.php \
             tests/Feature/DashboardFinancialInsightsTest.php \
             tests/Feature/FinancialFlowSmokeTest.php
+
+      - name: Run full test suite
+        run: php artisan test

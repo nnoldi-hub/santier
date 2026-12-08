@@ -238,8 +238,14 @@ class ExportController extends Controller
                 'Total net oferte',
                 'Total TVA oferte',
                 'Total brut oferte',
+                'Total net acceptat',
                 'Total brut acceptat',
-                'Diferenta vs buget',
+                'Cost real materiale (fara TVA)',
+                'Cost real subcontractori (fara TVA)',
+                'Cost real manopera',
+                'Cost real total (fara TVA)',
+                'Cost real minus buget',
+                'Marja neta (acceptat minus cost real)',
             ],
             $projects->map(fn ($row) => [
                 $row['project_id'] ?? '',
@@ -249,8 +255,14 @@ class ExportController extends Controller
                 $row['total_net'] ?? 0,
                 $row['total_tva'] ?? 0,
                 $row['total_gross'] ?? 0,
+                $row['accepted_total_net'] ?? 0,
                 $row['accepted_total_gross'] ?? 0,
+                $row['actual_materials'] ?? 0,
+                $row['actual_subcontractors'] ?? 0,
+                $row['actual_labor'] ?? 0,
+                $row['actual_total'] ?? 0,
                 $row['diff_vs_budget'] ?? '',
+                $row['margin_net'] ?? '',
             ])->all()
         );
     }

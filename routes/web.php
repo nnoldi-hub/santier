@@ -347,7 +347,9 @@ Route::get('/dashboard', function () {
         ->whereHas('project', fn ($query) => DemoScope::applyProjectScope($query, $user))
         ->whereHas('contractor', fn ($query) => $query->whereIn('type', [Contractor::TYPE_SUBCONTRACTOR, Contractor::TYPE_PFA]))
         ->whereNotNull('stage_id')
-        ->get(['id', 'stage_id', 'contractor_id', 'amount'])
+        ->whereIn('type', \App\Support\ProjectCostCalculator::COST_DOCUMENT_TYPES)
+        ->where(fn ($query) => $query->whereNull('payment_status')->orWhere('payment_status', '!=', 'cancelled'))
+        ->get(['id', 'stage_id', 'contractor_id', 'type', 'amount', 'type_data'])
         ->groupBy('stage_id')
         ->map(function ($rows) {
             $first = $rows->first();
@@ -361,7 +363,7 @@ Route::get('/dashboard', function () {
                     ->filter()
                     ->unique()
                     ->values(),
-                'total_cost' => (float) $rows->sum('amount'),
+                'total_cost' => round((float) $rows->sum(fn (Document $document) => \App\Support\ProjectCostCalculator::documentNetAmount($document)), 2),
             ];
         })
         ->sortByDesc('total_cost')

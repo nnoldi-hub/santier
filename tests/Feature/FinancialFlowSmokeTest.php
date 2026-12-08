@@ -91,8 +91,9 @@ class FinancialFlowSmokeTest extends TestCase
         $costTrackingResponse->assertInertia(fn (Assert $page) => $page
             ->component('CostTracking/Index')
             ->where('summary.projects_count', 1)
-            ->where('summary.quotes_total', 9520)
-            ->where('summary.accepted_total', 9520)
+            ->where('summary.quotes_total', 8000)
+            ->where('summary.accepted_total', 8000)
+            ->where('summary.actual_total', 15000)
         );
     }
 

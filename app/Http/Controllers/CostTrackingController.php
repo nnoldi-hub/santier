@@ -16,11 +16,13 @@ class CostTrackingController extends Controller
         $dataset = ExportDatasetBuilder::build('costs', $filters);
         $projects = $dataset['rows'];
 
+        // All summary amounts are net (fara TVA), like the rows they add up.
         $summary = [
             'projects_count' => $projects->count(),
             'budget_total' => (float) $projects->sum(fn (array $row) => (float) ($row['budget'] ?? 0)),
-            'quotes_total' => (float) $projects->sum(fn (array $row) => (float) ($row['total_gross'] ?? 0)),
-            'accepted_total' => (float) $projects->sum(fn (array $row) => (float) ($row['accepted_total_gross'] ?? 0)),
+            'quotes_total' => (float) $projects->sum(fn (array $row) => (float) ($row['total_net'] ?? 0)),
+            'accepted_total' => (float) $projects->sum(fn (array $row) => (float) ($row['accepted_total_net'] ?? 0)),
+            'actual_total' => round((float) $projects->sum(fn (array $row) => (float) ($row['actual_total'] ?? 0)), 2),
             'over_budget_count' => $projects->filter(fn (array $row) => ($row['diff_vs_budget'] ?? null) !== null && (float) $row['diff_vs_budget'] > 0)->count(),
         ];
 

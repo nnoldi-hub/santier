@@ -136,10 +136,14 @@ class ProjectAiToolsTest extends TestCase
 
         $response->assertOk();
         $response->assertJsonPath('alert.stage_name', $phase->name);
-        $response->assertJsonPath('alert.stage_overrun_amount', 2000);
-        $response->assertJsonPath('alert.stage_overrun_pct', 10);
-        $response->assertJsonPath('alert.project_overrun_amount', 2000);
-        $response->assertJsonPath('alert.profit_impact_amount', -2000);
+        // Net figures: invoice without VAT % counts as entered (12000), the
+        // material invoice counts net (2500, not 3000), plus the 7000 purchase.
+        $response->assertJsonPath('alert.current_stage_cost', 14500);
+        $response->assertJsonPath('alert.stage_budget_source', 'equal_split');
+        $response->assertJsonPath('alert.stage_overrun_amount', 1500);
+        $response->assertJsonPath('alert.stage_overrun_pct', 7.5);
+        $response->assertJsonPath('alert.project_overrun_amount', 1500);
+        $response->assertJsonPath('alert.profit_impact_amount', -1500);
     }
 
     public function test_ai_estimate_flow_generates_and_commits_quote_with_wbs_stages(): void

@@ -39,8 +39,9 @@ class CostTrackingTest extends TestCase
             $page->component('CostTracking/Index')
                 ->where('summary.projects_count', 1)
                 ->where('summary.budget_total', 10000)
-                ->where('summary.quotes_total', 9520)
-                ->where('summary.accepted_total', 9520)
+                ->where('summary.quotes_total', 8000)
+                ->where('summary.accepted_total', 8000)
+                ->where('summary.actual_total', 0)
                 ->where('summary.over_budget_count', 0)
             ->where('projects.0.project_name', $expectedProjectName);
         });

@@ -50,7 +50,7 @@
                         </select>
                     </div>
                     <div v-if="!isProcesVerbal">
-                        <label class="block text-xs text-gray-600 mb-1">Suma (RON) *</label>
+                        <label class="block text-xs text-gray-600 mb-1">{{ form.type === 'invoice' ? 'Suma totala, cu TVA (RON) *' : 'Suma (RON) *' }}</label>
                         <input v-model.number="form.amount" type="number" step="0.01" min="0" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
                     </div>
                     <div>
@@ -309,7 +309,7 @@ const form = useForm({
         termene: '',
         penalitati: '',
         produse_servicii: '',
-        tva_pct: 19,
+        tva_pct: 21,
         scadenta: '',
         furnizor: '',
         materiale: '',

@@ -687,9 +687,14 @@ class ExportDatasetBuilder
 
         $rows = $projectsQuery->get()->map(function (Project $project) {
             $quotes = $project->quotes;
-            $gross = (float) $quotes->sum('total_gross');
             $budget = $project->total_budget !== null ? (float) $project->total_budget : null;
+            $acceptedQuotes = $quotes->where('status', 'accepted');
+            $acceptedNet = (float) $acceptedQuotes->sum('total_net');
+            $actual = ProjectCostCalculator::actualCosts($project);
 
+            // Every comparison below is net vs net (fara TVA). Gross quote
+            // totals stay in the row for the CSV, but are never compared with
+            // the budget or with costs.
             return [
                 'project_id' => $project->id,
                 'project_name' => $project->name,
@@ -697,9 +702,15 @@ class ExportDatasetBuilder
                 'quotes_count' => $quotes->count(),
                 'total_net' => (float) $quotes->sum('total_net'),
                 'total_tva' => (float) $quotes->sum('total_tva'),
-                'total_gross' => $gross,
-                'accepted_total_gross' => (float) $quotes->where('status', 'accepted')->sum('total_gross'),
-                'diff_vs_budget' => $budget !== null ? round($gross - $budget, 2) : null,
+                'total_gross' => (float) $quotes->sum('total_gross'),
+                'accepted_total_net' => $acceptedNet,
+                'accepted_total_gross' => (float) $acceptedQuotes->sum('total_gross'),
+                'actual_materials' => $actual['materials'],
+                'actual_subcontractors' => $actual['subcontractors'],
+                'actual_labor' => $actual['labor'],
+                'actual_total' => $actual['total'],
+                'diff_vs_budget' => $budget !== null ? round($actual['total'] - $budget, 2) : null,
+                'margin_net' => $acceptedQuotes->isNotEmpty() ? round($acceptedNet - $actual['total'], 2) : null,
             ];
         });
 
