@@ -145,7 +145,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { Link, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 
@@ -161,21 +161,38 @@ const invoice = computed(() => props.preview?.invoice || null);
 const uploadForm = useForm({ file: null });
 
 function upload() {
-    uploadForm.post(route('material-invoices.import.upload'), { forceFormData: true });
+    // preserveState: false rebuilds the page for the uploaded invoice, so the
+    // confirmation form below starts from that invoice, not from the empty page.
+    uploadForm.post(route('material-invoices.import.upload'), { forceFormData: true, preserveState: false });
 }
 
-const initialLineMaterials = {};
-(props.preview?.invoice?.lines || []).forEach((line) => {
-    initialLineMaterials[line.line_no] = props.preview?.suggestions?.[line.line_no]?.material_id ?? '';
-});
-
 const importForm = useForm({
-    token: props.preview?.token || '',
+    token: '',
     project_id: '',
     phase_id: '',
     payment_status: 'unpaid',
-    line_materials: initialLineMaterials,
+    line_materials: {},
 });
+
+/**
+ * Fills the confirmation form from the invoice on screen: its file token and
+ * the suggested material of each line. Runs again whenever another invoice
+ * is shown; a failed confirmation of the same invoice keeps the user's choices.
+ */
+watch(
+    () => props.preview?.token,
+    (token) => {
+        const lineMaterials = {};
+        (props.preview?.invoice?.lines || []).forEach((line) => {
+            lineMaterials[line.line_no] = props.preview?.suggestions?.[line.line_no]?.material_id ?? '';
+        });
+
+        importForm.token = token || '';
+        importForm.line_materials = lineMaterials;
+        importForm.clearErrors();
+    },
+    { immediate: true },
+);
 
 const selectedProject = computed(() => props.projects.find((project) => project.id === importForm.project_id) || null);
 
@@ -184,7 +201,9 @@ function suggestionFor(line) {
 }
 
 function importInvoice() {
-    importForm.post(route('material-invoices.import.store'));
+    importForm
+        .transform((data) => ({ ...data, token: props.preview?.token || data.token }))
+        .post(route('material-invoices.import.store'), { preserveScroll: true });
 }
 
 function formatMoney(value) {
