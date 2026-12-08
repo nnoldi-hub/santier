@@ -21,7 +21,8 @@ return new class extends Migration
             $table->json('snapshot');
             $table->timestamps();
 
-            $table->index(['tenant_id', 'project_id', 'briefing_date']);
+            // Explicit short name: the default one is 68 characters, over MySQL's 64.
+            $table->index(['tenant_id', 'project_id', 'briefing_date'], 'pdbl_tenant_project_date_idx');
         });
     }
 
