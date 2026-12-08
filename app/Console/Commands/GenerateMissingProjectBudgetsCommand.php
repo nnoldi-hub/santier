@@ -32,6 +32,8 @@ class GenerateMissingProjectBudgetsCommand extends Command
             ->where('status', 'accepted')
             ->whereNotNull('project_id')
             ->whereNotIn('project_id', $projectsWithBudget)
+            // Quotes of deleted projects (soft-deleted or gone) are skipped.
+            ->whereHas('project')
             ->when($tenantId, fn ($query) => $query->where('tenant_id', $tenantId))
             ->orderByDesc('accepted_at')
             ->orderByDesc('id')
@@ -40,6 +42,7 @@ class GenerateMissingProjectBudgetsCommand extends Command
 
         $generated = 0;
         $skipped = 0;
+        $failed = 0;
 
         foreach ($quotes as $quote) {
             $projectName = Project::query()->whereKey($quote->project_id)->value('name') ?? ('#' . $quote->project_id);
@@ -49,7 +52,14 @@ class GenerateMissingProjectBudgetsCommand extends Command
                 continue;
             }
 
-            $budget = ProjectBudgetBuilder::fromQuote($quote);
+            try {
+                $budget = ProjectBudgetBuilder::fromQuote($quote);
+            } catch (\Throwable $exception) {
+                // One bad record must not stop the rest of the run.
+                $failed++;
+                $this->error("{$projectName}: oferta #{$quote->id} nu a putut fi procesata ({$exception->getMessage()})");
+                continue;
+            }
 
             if ($budget) {
                 $generated++;
@@ -63,7 +73,7 @@ class GenerateMissingProjectBudgetsCommand extends Command
         if ($dryRun) {
             $this->info($quotes->count() . ' proiecte ar primi buget.');
         } else {
-            $this->info("Generate: {$generated}. Sarite (fara preturi de cost): {$skipped}.");
+            $this->info("Generate: {$generated}. Sarite (fara preturi de cost): {$skipped}. Erori: {$failed}.");
         }
 
         return self::SUCCESS;

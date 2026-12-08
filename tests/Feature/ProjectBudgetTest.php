@@ -206,6 +206,22 @@ class ProjectBudgetTest extends TestCase
         $this->assertSame(1, ProjectBudget::count());
     }
 
+    public function test_command_skips_quotes_of_deleted_projects(): void
+    {
+        $user = $this->createOnboardedUser();
+        [$deletedProject] = $this->seedProject($user);
+        $this->quoteWithItems($deletedProject, $user, 'accepted');
+        $deletedProject->delete();
+
+        [$project] = $this->seedProject($user);
+        $this->quoteWithItems($project, $user, 'accepted');
+
+        $this->artisan('budgets:generate-missing')->assertSuccessful();
+
+        $this->assertSame(0, ProjectBudget::query()->where('project_id', $deletedProject->id)->count());
+        $this->assertSame(1, ProjectBudget::query()->where('project_id', $project->id)->count());
+    }
+
     private function quoteWithItems(Project $project, User $user, string $status, int $version = 1): Quote
     {
         $quote = Quote::create([
