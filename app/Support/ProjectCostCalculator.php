@@ -9,6 +9,7 @@ use App\Models\ProjectBudget;
 use App\Models\ProjectPhase;
 use App\Models\Quote;
 use App\Models\SiteBudgetPlan;
+use App\Models\SiteContractorPlan;
 use App\Models\SiteEquipmentPlan;
 use App\Models\SiteMaterialPlan;
 use App\Models\SiteStaffPlan;
@@ -203,6 +204,87 @@ class ProjectCostCalculator
      *   total with VAT and the VAT is taken out. Without a VAT % the amount is
      *   used as entered.
      */
+    public const CONTRACT_NEAR_LIMIT_PCT = 90;
+
+    public const CONTRACT_NO_VALUE = 'no_contract_value';
+    public const CONTRACT_OK = 'ok';
+    public const CONTRACT_NEAR_LIMIT = 'near_limit';
+    public const CONTRACT_OVER = 'over';
+
+    public static array $contractStatusLabels = [
+        self::CONTRACT_NO_VALUE => 'Fara valoare contractata',
+        self::CONTRACT_OK => 'In contract',
+        self::CONTRACT_NEAR_LIMIT => 'Aproape de plafon',
+        self::CONTRACT_OVER => 'Peste contract',
+    ];
+
+    /**
+     * Contracted vs invoiced, per subcontractor on the project. Contracted is
+     * the sum of the contract values on the contractor's site plans;
+     * invoiced is the net total of the contractor's cost documents. A
+     * contractor with invoices but no plan is listed too, so nothing is hidden.
+     *
+     * @return array<int, array{contractor_id: int, contractor_name: string, plan_ids: array<int, int>, contracted: ?float, invoiced: float, invoiced_pct: ?float, remaining: ?float, status: string, status_label: string}>
+     */
+    public static function subcontractorContracts(Project $project): array
+    {
+        $plans = SiteContractorPlan::query()
+            ->where('tenant_id', $project->tenant_id)
+            ->where('project_id', $project->id)
+            ->with('contractor:id,name')
+            ->get();
+
+        $invoices = Document::query()
+            ->where('tenant_id', $project->tenant_id)
+            ->where('project_id', $project->id)
+            ->whereNotNull('contractor_id')
+            ->whereIn('type', self::COST_DOCUMENT_TYPES)
+            ->where(function ($query) {
+                $query->whereNull('payment_status')->orWhere('payment_status', '!=', 'cancelled');
+            })
+            ->with('contractor:id,name')
+            ->get(['id', 'contractor_id', 'type', 'amount', 'type_data']);
+
+        $contractorIds = $plans->pluck('contractor_id')->merge($invoices->pluck('contractor_id'))->unique()->filter()->values();
+
+        return $contractorIds->map(function ($contractorId) use ($plans, $invoices) {
+            $contractorPlans = $plans->where('contractor_id', $contractorId);
+            $contractorInvoices = $invoices->where('contractor_id', $contractorId);
+
+            $withValue = $contractorPlans->whereNotNull('contract_value');
+            $contracted = $withValue->isNotEmpty() ? round((float) $withValue->sum('contract_value'), 2) : null;
+            $invoiced = round((float) $contractorInvoices->sum(fn (Document $document) => self::documentNetAmount($document)), 2);
+
+            $invoicedPct = ($contracted !== null && $contracted > 0) ? round($invoiced / $contracted * 100, 1) : null;
+
+            if ($contracted === null) {
+                $status = self::CONTRACT_NO_VALUE;
+            } elseif ($invoiced > $contracted) {
+                $status = self::CONTRACT_OVER;
+            } elseif ($invoicedPct !== null && $invoicedPct >= self::CONTRACT_NEAR_LIMIT_PCT) {
+                $status = self::CONTRACT_NEAR_LIMIT;
+            } else {
+                $status = self::CONTRACT_OK;
+            }
+
+            $name = $contractorPlans->first()?->contractor?->name
+                ?? $contractorInvoices->first()?->contractor?->name
+                ?? ('#' . $contractorId);
+
+            return [
+                'contractor_id' => (int) $contractorId,
+                'contractor_name' => $name,
+                'plan_ids' => $contractorPlans->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
+                'contracted' => $contracted,
+                'invoiced' => $invoiced,
+                'invoiced_pct' => $invoicedPct,
+                'remaining' => $contracted !== null ? round($contracted - $invoiced, 2) : null,
+                'status' => $status,
+                'status_label' => self::$contractStatusLabels[$status],
+            ];
+        })->sortByDesc('invoiced_pct')->values()->all();
+    }
+
     public static function documentNetAmount(Document $document): float
     {
         $amount = (float) ($document->amount ?? 0);

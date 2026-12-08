@@ -1465,6 +1465,7 @@ Route::middleware('auth')->group(function () {
         Route::post('projects/{project}/buget/linii', [\App\Http\Controllers\ProjectBudgetController::class, 'storeLine'])->name('projects.budget.lines.store');
         Route::patch('projects/{project}/buget/linii/{line}', [\App\Http\Controllers\ProjectBudgetController::class, 'updateLine'])->name('projects.budget.lines.update');
         Route::delete('projects/{project}/buget/linii/{line}', [\App\Http\Controllers\ProjectBudgetController::class, 'destroyLine'])->name('projects.budget.lines.destroy');
+        Route::patch('projects/{project}/buget/subcontractori/{contractor}', [\App\Http\Controllers\ProjectBudgetController::class, 'updateContractValue'])->whereNumber('contractor')->name('projects.budget.contractors.update');
         Route::post('projects/{project}/buget/versiuni/{budget}/activeaza', [\App\Http\Controllers\ProjectBudgetController::class, 'activateVersion'])->name('projects.budget.versions.activate');
         Route::get('wbs', [WbsController::class, 'index'])->name('wbs.index');
         Route::patch('wbs/phases/{phase}', [WbsController::class, 'updatePhase'])->name('wbs.phases.update');

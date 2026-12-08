@@ -3,12 +3,13 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use App\Models\Concerns\RecordsChangeHistory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SiteContractorPlan extends Model
 {
-    use BelongsToTenant;
+    use BelongsToTenant, RecordsChangeHistory;
 
     public static array $contractStatusLabels = [
         'draft' => 'Draft',
@@ -28,6 +29,7 @@ class SiteContractorPlan extends Model
         'phase_id',
         'contractor_id',
         'contract_status',
+        'contract_value',
         'availability_status',
         'planned_start',
         'planned_end',
@@ -35,6 +37,7 @@ class SiteContractorPlan extends Model
     ];
 
     protected $casts = [
+        'contract_value' => 'decimal:2',
         'planned_start' => 'date',
         'planned_end' => 'date',
     ];
@@ -52,5 +55,10 @@ class SiteContractorPlan extends Model
     public function contractor(): BelongsTo
     {
         return $this->belongsTo(Contractor::class);
+    }
+
+    public function historyLabel(): string
+    {
+        return 'Subcontractor: ' . ($this->contractor?->name ?? '#' . $this->getAttribute('contractor_id'));
     }
 }

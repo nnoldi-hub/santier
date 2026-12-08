@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Contractor;
 use App\Models\Project;
 use App\Models\ProjectBudget;
 use App\Models\ProjectBudgetLine;
 use App\Models\ProjectPhase;
 use App\Models\Quote;
+use App\Models\SiteContractorPlan;
 use App\Support\ProjectBudgetBuilder;
 use App\Support\ProjectCostCalculator;
 use Illuminate\Http\RedirectResponse;
@@ -63,6 +65,8 @@ class ProjectBudgetController extends Controller
                     'total' => $version->total(),
                 ]),
             'acceptedQuote' => $acceptedQuote,
+            'subcontractors' => ProjectCostCalculator::subcontractorContracts($project),
+            'contractNearLimitPct' => ProjectCostCalculator::CONTRACT_NEAR_LIMIT_PCT,
             'categoryOptions' => collect(ProjectBudgetLine::$categoryLabels)
                 ->map(fn ($label, $value) => ['value' => $value, 'label' => $label])
                 ->values(),
@@ -147,6 +151,46 @@ class ProjectBudgetController extends Controller
         $budget->update(['is_active' => true]);
 
         return back()->with('success', 'Bugetul v' . $budget->version . ' este acum activ.');
+    }
+
+    /**
+     * Sets the contracted value of a subcontractor. Allowed even after the
+     * site organisation plan is approved and locked: contracts are often
+     * signed after planning, and this field does not change the plan itself.
+     * When the contractor has several plans on the project, the value is
+     * kept on the first one and cleared on the others, so it is not counted twice.
+     */
+    public function updateContractValue(Request $request, Project $project, int $contractor): RedirectResponse
+    {
+        $this->authorize('update', $project);
+
+        $data = $request->validate([
+            'contract_value' => ['nullable', 'numeric', 'min:0', 'max:999999999.99'],
+        ]);
+
+        // The contractor must belong to the project's tenant.
+        Contractor::query()->where('tenant_id', $project->tenant_id)->findOrFail($contractor);
+
+        $plans = SiteContractorPlan::query()
+            ->where('project_id', $project->id)
+            ->where('contractor_id', $contractor)
+            ->orderBy('id')
+            ->get();
+
+        if ($plans->isEmpty()) {
+            $plans = collect([SiteContractorPlan::create([
+                'tenant_id' => $project->tenant_id,
+                'project_id' => $project->id,
+                'contractor_id' => $contractor,
+                'contract_status' => 'signed',
+                'availability_status' => 'ok',
+            ])]);
+        }
+
+        $plans->first()->update(['contract_value' => $data['contract_value'] ?? null]);
+        $plans->slice(1)->each(fn (SiteContractorPlan $plan) => $plan->update(['contract_value' => null]));
+
+        return back()->with('success', 'Valoarea contractata a fost salvata.');
     }
 
     private function phaseRows(Project $project, $phases, ?ProjectBudget $budget): array

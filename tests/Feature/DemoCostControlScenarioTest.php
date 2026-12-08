@@ -46,6 +46,22 @@ class DemoCostControlScenarioTest extends TestCase
         $this->assertLessThan(0, $rows['Finisaje Apartamente Bloc Nou - Etapa 2']['margin_net']);
     }
 
+    public function test_demo_shows_each_subcontractor_contract_state(): void
+    {
+        $this->seed(PublicDemoSeeder::class);
+
+        $status = function (string $projectName, string $contractorName): ?string {
+            $project = \App\Models\Project::query()->where('name', $projectName)->firstOrFail();
+
+            return collect(ProjectCostCalculator::subcontractorContracts($project))
+                ->firstWhere('contractor_name', $contractorName)['status'] ?? null;
+        };
+
+        $this->assertSame(ProjectCostCalculator::CONTRACT_OK, $status('Renovare Office Park - Corp A', 'Electro Demo Systems'));
+        $this->assertSame(ProjectCostCalculator::CONTRACT_NEAR_LIMIT, $status('Constructie Hala Industriala - Faza 1', 'Structuri & Fundatii Demo'));
+        $this->assertSame(ProjectCostCalculator::CONTRACT_OVER, $status('Finisaje Apartamente Bloc Nou - Etapa 2', 'Finisaje Premium Demo'));
+    }
+
     public function test_refreshing_the_demo_does_not_pile_up_budgets(): void
     {
         $this->seed(PublicDemoSeeder::class);

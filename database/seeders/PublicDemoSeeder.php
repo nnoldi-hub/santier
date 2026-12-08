@@ -15,6 +15,7 @@ use App\Models\ProjectPhase;
 use App\Models\QualityCheck;
 use App\Models\Quote;
 use App\Models\QuoteItem;
+use App\Models\SiteContractorPlan;
 use App\Models\SiteStaffPlan;
 use App\Models\SiteStaffTimeEntry;
 use App\Support\ProjectBudgetBuilder;
@@ -606,6 +607,9 @@ class PublicDemoSeeder extends Seeder
      * - Finisaje Apartamente Bloc Nou - Etapa 2: peste buget
      * - Amenajare Showroom / Modernizare Instalatii: costuri lipsa (fara facturi la progres > 25%)
      *
+     * Subcontractor contracts: Electro (in contract), Structuri & Fundatii
+     * (aproape de plafon), Finisaje Premium (peste contract).
+     *
      * All amounts are net (fara TVA). Quote sell totals stay as seeded above;
      * cost lines sit 15-23% under them, a realistic margin.
      */
@@ -622,6 +626,7 @@ class PublicDemoSeeder extends Seeder
                 ],
                 'timesheet' => ['Instalatii electrice si HVAC', 'Electricieni', 2, 45, [40, 40, 40]],
                 'material_invoices' => [],
+                'contracts' => ['Electro Demo Systems' => 95000],
             ],
             'Constructie Hala Industriala - Faza 1' => [
                 'quote_title' => 'Deviz structura de rezistenta',
@@ -636,6 +641,7 @@ class PublicDemoSeeder extends Seeder
                 'material_invoices' => [
                     ['Structura de rezistenta si fundatie', 'DEMO-HALA-BETON-02', 'Beton C25/30 - turnare fundatii', 110000, 'unpaid'],
                 ],
+                'contracts' => ['Structuri & Fundatii Demo' => 230000],
             ],
             'Finisaje Apartamente Bloc Nou - Etapa 2' => [
                 'quote_title' => 'Deviz finisaje apartamente etapa 2',
@@ -647,6 +653,7 @@ class PublicDemoSeeder extends Seeder
                 ],
                 'timesheet' => null,
                 'material_invoices' => [],
+                'contracts' => ['Finisaje Premium Demo' => 160000],
             ],
         ];
 
@@ -725,6 +732,25 @@ class PublicDemoSeeder extends Seeder
                         'entry_date' => now()->subWeeks(count($weeklyHours) - $weekIndex)->toDateString(),
                         'hours_worked' => $hours * $headcount,
                         'notes' => 'Pontaj saptamanal ' . $marker,
+                    ]);
+                }
+            }
+
+            foreach ($scenario['contracts'] ?? [] as $contractorName => $contractValue) {
+                $contractor = Contractor::query()
+                    ->where('tenant_id', $demoTenantId)
+                    ->where('name', $contractorName)
+                    ->first();
+
+                if ($contractor) {
+                    SiteContractorPlan::create([
+                        'tenant_id' => $demoTenantId,
+                        'project_id' => $project->id,
+                        'contractor_id' => $contractor->id,
+                        'contract_status' => 'signed',
+                        'contract_value' => $contractValue,
+                        'availability_status' => 'ok',
+                        'notes' => $marker,
                     ]);
                 }
             }

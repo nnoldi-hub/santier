@@ -135,6 +135,59 @@
             </div>
         </div>
 
+        <div class="bg-white border border-gray-200 rounded-xl p-4 mb-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                <h3 class="font-semibold text-sm text-gray-800">Subcontractori: contractat vs. facturat</h3>
+                <span class="text-xs text-gray-500">Facturat = facturile subcontractorului pe acest proiect, fara TVA. Alerta de la {{ contractNearLimitPct }}% din contract.</span>
+            </div>
+            <div v-if="subcontractors.length === 0" class="text-sm text-gray-400">
+                Niciun subcontractor pe proiect. Adauga-i in Organizare santier sau inregistreaza o factura cu subcontractor in Documente.
+            </div>
+            <table v-else class="min-w-full text-sm">
+                <thead>
+                    <tr class="text-left text-xs text-gray-500 border-b">
+                        <th class="py-2 pr-3 font-normal">Subcontractor</th>
+                        <th class="py-2 pr-3 font-normal">Valoare contractata</th>
+                        <th class="py-2 pr-3 font-normal">Facturat</th>
+                        <th class="py-2 pr-3 font-normal min-w-[160px]">Consumat din contract</th>
+                        <th class="py-2 pr-3 font-normal">Stare</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="row in subcontractors" :key="row.contractor_id" class="border-b last:border-0 align-top">
+                        <td class="py-2 pr-3 font-medium text-gray-800">{{ row.contractor_name }}</td>
+                        <td class="py-2 pr-3">
+                            <template v-if="editingContractor === row.contractor_id">
+                                <input v-model.number="contractValue" type="number" min="0" step="0.01" class="w-32 border border-gray-300 rounded px-2 py-1 text-xs" />
+                                <button type="button" class="ml-2 text-xs text-emerald-700 hover:underline" @click="saveContractValue(row)">Salveaza</button>
+                                <button type="button" class="ml-2 text-xs text-gray-500 hover:underline" @click="editingContractor = null">Renunta</button>
+                            </template>
+                            <template v-else>
+                                <span>{{ row.contracted === null ? '-' : formatCurrency(row.contracted) }}</span>
+                                <button v-if="canEdit" type="button" class="ml-2 text-xs text-sky-700 hover:underline" @click="startContractEdit(row)">{{ row.contracted === null ? 'Adauga' : 'Modifica' }}</button>
+                            </template>
+                        </td>
+                        <td class="py-2 pr-3">{{ formatCurrency(row.invoiced) }}</td>
+                        <td class="py-2 pr-3">
+                            <template v-if="row.invoiced_pct !== null">
+                                <div class="h-2 rounded-full bg-gray-100 mt-1.5">
+                                    <div class="h-2 rounded-full" :class="contractBarClass(row.status)" :style="{ width: Math.min(100, row.invoiced_pct) + '%' }" />
+                                </div>
+                                <div class="text-xs text-gray-600 mt-1">
+                                    {{ formatPct(row.invoiced_pct) }} ·
+                                    <span :class="row.remaining < 0 ? 'text-red-600' : ''">{{ row.remaining < 0 ? 'depasit cu ' + formatCurrency(Math.abs(row.remaining)) : 'ramas ' + formatCurrency(row.remaining) }}</span>
+                                </div>
+                            </template>
+                            <span v-else class="text-xs text-gray-400">Completeaza valoarea contractata</span>
+                        </td>
+                        <td class="py-2 pr-3">
+                            <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap" :class="contractBadgeClass(row.status)">{{ row.status_label }}</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
         <div v-if="canEdit" class="bg-white border border-gray-200 rounded-xl p-4 mb-4">
             <h3 class="font-semibold text-sm text-gray-800 mb-3">Adauga linie de buget</h3>
             <form class="grid grid-cols-1 md:grid-cols-5 gap-3" @submit.prevent="addLine">
@@ -186,7 +239,39 @@ const props = defineProps({
     acceptedQuote: { type: Object, default: null },
     categoryOptions: { type: Array, default: () => [] },
     canEdit: { type: Boolean, default: false },
+    subcontractors: { type: Array, default: () => [] },
+    contractNearLimitPct: { type: Number, default: 90 },
 });
+
+const editingContractor = ref(null);
+const contractValue = ref(null);
+
+function startContractEdit(row) {
+    editingContractor.value = row.contractor_id;
+    contractValue.value = row.contracted;
+}
+
+function saveContractValue(row) {
+    router.patch(route('projects.budget.contractors.update', [props.project.id, row.contractor_id]), {
+        contract_value: contractValue.value === '' ? null : contractValue.value,
+    }, {
+        preserveScroll: true,
+        onSuccess: () => { editingContractor.value = null; },
+    });
+}
+
+function contractBarClass(status) {
+    if (status === 'over') return 'bg-red-500';
+    if (status === 'near_limit') return 'bg-amber-500';
+    return 'bg-emerald-500';
+}
+
+function contractBadgeClass(status) {
+    if (status === 'over') return 'bg-red-50 text-red-700';
+    if (status === 'near_limit') return 'bg-amber-50 text-amber-700';
+    if (status === 'ok') return 'bg-emerald-50 text-emerald-700';
+    return 'bg-gray-100 text-gray-600';
+}
 
 const actualTotal = computed(() => props.phases.reduce((sum, phase) => sum + Number(phase.actual || 0), 0));
 const remaining = computed(() => Number(props.budget?.total || 0) - actualTotal.value);

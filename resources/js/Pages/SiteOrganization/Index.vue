@@ -293,6 +293,10 @@
                             </select>
                         </div>
                         <div>
+                            <label class="block text-xs text-gray-600 mb-1">Valoare contractata, fara TVA (RON)</label>
+                            <input v-model.number="contractorPlanForm.contract_value" type="number" min="0" step="0.01" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder="optional" />
+                        </div>
+                        <div>
                             <label class="block text-xs text-gray-600 mb-1">Disponibilitate</label>
                             <select v-model="contractorPlanForm.availability_status" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
                                 <option v-for="(label, key) in availabilityLabels" :key="key" :value="key">{{ label }}</option>
@@ -332,6 +336,7 @@
                                 <th class="px-4 py-3 text-left font-medium text-gray-500">Etapa</th>
                                 <th class="px-4 py-3 text-left font-medium text-gray-500">Subcontractor</th>
                                 <th class="px-4 py-3 text-left font-medium text-gray-500">Contract</th>
+                                <th class="px-4 py-3 text-left font-medium text-gray-500">Valoare</th>
                                 <th class="px-4 py-3 text-left font-medium text-gray-500">Disponibilitate</th>
                                 <th class="px-4 py-3 text-left font-medium text-gray-500">Proiecte paralele</th>
                                 <th class="px-4 py-3 text-left font-medium text-gray-500">Perioada</th>
@@ -346,6 +351,9 @@
                                     <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold" :class="contractTone(plan.contract_status)">
                                         {{ contractStatusLabels[plan.contract_status] || plan.contract_status }}
                                     </span>
+                                </td>
+                                <td class="px-4 py-3 text-gray-700 whitespace-nowrap">
+                                    {{ plan.contract_value !== null && plan.contract_value !== undefined ? new Intl.NumberFormat('ro-RO', { style: 'currency', currency: 'RON' }).format(plan.contract_value) : '-' }}
                                 </td>
                                 <td class="px-4 py-3">
                                     <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold" :class="availabilityTone(plan.availability_status)">
@@ -1105,6 +1113,7 @@ const contractorPlanForm = useForm({
     phase_id: '',
     contractor_id: '',
     contract_status: 'missing',
+    contract_value: null,
     availability_status: 'ok',
     planned_start: '',
     planned_end: '',

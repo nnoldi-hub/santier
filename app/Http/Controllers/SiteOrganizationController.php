@@ -449,6 +449,7 @@ class SiteOrganizationController extends Controller
             'phase_id' => ['nullable', 'integer', Rule::exists('project_phases', 'id')->where('project_id', $project->id)],
             'contractor_id' => ['required', 'integer', Rule::exists('contractors', 'id')->where('tenant_id', $tenantId)],
             'contract_status' => ['required', 'in:' . implode(',', array_keys(SiteContractorPlan::$contractStatusLabels))],
+            'contract_value' => ['nullable', 'numeric', 'min:0', 'max:999999999.99'],
             'availability_status' => ['required', 'in:' . implode(',', array_keys(SiteContractorPlan::$availabilityLabels))],
             'planned_start' => ['nullable', 'date'],
             'planned_end' => ['nullable', 'date'],

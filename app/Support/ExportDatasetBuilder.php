@@ -721,6 +721,9 @@ class ExportDatasetBuilder
                 'budget_remaining' => $health['remaining'],
                 'budget_status' => $health['status'],
                 'budget_status_label' => $health['status_label'],
+                'subcontractors_over_count' => collect(ProjectCostCalculator::subcontractorContracts($project))
+                    ->where('status', ProjectCostCalculator::CONTRACT_OVER)
+                    ->count(),
                 'margin_net' => $acceptedQuotes->isNotEmpty() ? round($acceptedNet - $actual['total'], 2) : null,
             ];
         });

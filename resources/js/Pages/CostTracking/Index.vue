@@ -85,6 +85,7 @@
                             </td>
                             <td class="py-2 pr-3">
                                 <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap" :class="badgeClass(row.budget_status)">{{ row.budget_status_label }}</span>
+                                <div v-if="row.subcontractors_over_count > 0" class="text-xs text-red-600 mt-1 whitespace-nowrap">{{ row.subcontractors_over_count }} subcontr. peste contract</div>
                             </td>
                             <td class="py-2 pr-3 font-medium" :class="marginClass(row.margin_net)">{{ formatDiff(row.margin_net) }}</td>
                         </tr>

@@ -11,6 +11,7 @@ use App\Models\Quote;
 use App\Models\ResourceDelivery;
 use App\Models\ResourceOrder;
 use App\Models\SiteBudgetPlan;
+use App\Models\SiteContractorPlan;
 use App\Models\SiteStaffPlan;
 use App\Models\SiteStaffTimeEntry;
 use App\Models\User;
@@ -38,6 +39,7 @@ class ChangeHistoryController extends Controller
         MaterialInvoice::class => 'Factura materiale',
         Document::class => 'Document',
         SiteBudgetPlan::class => 'Linie buget',
+        SiteContractorPlan::class => 'Plan subcontractor',
         SiteStaffPlan::class => 'Plan personal',
         SiteStaffTimeEntry::class => 'Pontaj',
     ];
@@ -81,6 +83,8 @@ class ChangeHistoryController extends Controller
         'returned_quantity' => 'Cantitate returnata',
         'declared_quantity' => 'Cantitate declarata',
         'estimated_cost' => 'Cost estimat',
+        'contract_value' => 'Valoare contractata',
+        'contract_status' => 'Status contract',
         'is_active' => 'Activ',
         'version' => 'Versiune',
         'category' => 'Categorie',
