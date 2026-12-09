@@ -142,7 +142,7 @@
                     <button type="submit" :disabled="importForm.processing || !importForm.project_id" class="rounded-lg bg-orange-500 px-5 py-2 text-white text-sm font-medium hover:bg-orange-600 disabled:opacity-50">
                         {{ importForm.processing ? 'Se importa...' : 'Importa factura' }}
                     </button>
-                    <span class="text-xs text-gray-500">Costul intra imediat in Cost tracking si in bugetul pe etape.</span>
+                    <span class="text-xs text-gray-500">Costul intra imediat in Cost Control Center si in bugetul pe etape.</span>
                 </div>
             </form>
         </template>

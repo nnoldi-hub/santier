@@ -574,6 +574,8 @@ Route::middleware('auth')->group(function () {
         Route::get('procese-verbale', [DocumentController::class, 'index'])->name('procese-verbale.index');
         Route::get('documente-subcontractori', [ContractorController::class, 'subcontractors'])->name('documente-subcontractori.index');
         Route::get('cost-tracking', [CostTrackingController::class, 'index'])->name('cost-tracking.index');
+        Route::get('cost-tracking/{project}', [CostTrackingController::class, 'show'])->name('cost-tracking.show');
+        Route::post('cost-tracking/{project}/costuri/{entry}/etapa', [CostTrackingController::class, 'assignPhase'])->name('cost-tracking.entries.phase');
         Route::get('stage-progress', [StageProgressController::class, 'index'])->name('stage-progress.index');
         Route::resource('defects', DefectController::class)->except('show');
         Route::get('defects/report', [DefectController::class, 'projectReport'])->name('defects.report');

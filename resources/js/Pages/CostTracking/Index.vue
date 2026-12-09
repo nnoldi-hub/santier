@@ -1,9 +1,9 @@
 <template>
-    <AppLayout title="Cost tracking">
+    <AppLayout title="Cost Control Center">
         <div class="flex items-center justify-between mb-6">
             <div>
-                <h2 class="text-xl font-semibold text-gray-800">Cost tracking</h2>
-                <p class="text-sm text-gray-500 mt-1">Buget, oferta acceptata si cost real pentru fiecare proiect. Toate sumele sunt fara TVA.</p>
+                <h2 class="text-xl font-semibold text-gray-800">Cost Control Center</h2>
+                <p class="text-sm text-gray-500 mt-1">Buget, oferta acceptata si cost real pentru fiecare proiect. Apasa pe un proiect ca sa vezi etapele si costurile din spatele cifrelor. Toate sumele sunt fara TVA.</p>
             </div>
             <Link :href="route('exports.index')" class="text-sm text-gray-500 hover:text-gray-700">Vezi exporturi</Link>
         </div>
@@ -54,8 +54,11 @@
                     <tbody>
                         <tr v-for="row in sortedProjects" :key="String(row.project_id)" class="border-b last:border-0 align-top">
                             <td class="py-2 pr-3">
-                                <Link :href="route('projects.budget.show', row.project_id)" class="font-medium text-gray-800 hover:text-sky-700 hover:underline">{{ row.project_name }}</Link>
-                                <div class="text-xs text-gray-500">{{ pluralize(row.quotes_count, 'oferta', 'oferte') }}</div>
+                                <Link :href="route('cost-tracking.show', row.project_id)" class="font-medium text-gray-800 hover:text-sky-700 hover:underline">{{ row.project_name }}</Link>
+                                <div class="text-xs text-gray-500">
+                                    {{ pluralize(row.quotes_count, 'oferta', 'oferte') }} ·
+                                    <Link :href="route('projects.budget.show', row.project_id)" class="hover:text-sky-700 hover:underline">buget pe etape</Link>
+                                </div>
                             </td>
                             <td class="py-2 pr-3">
                                 <div>{{ formatDiff(row.budget) }}</div>

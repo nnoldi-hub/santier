@@ -117,7 +117,7 @@
                         <NavItem :href="routeOrFallback('quotes.index')" :disabled="routeMissing('quotes.index')" :icon="ClipboardDocumentCheckIcon" label="Oferte / Devize" />
                         <NavItem :href="routeOrFallback('material-invoices.index')" :disabled="routeMissing('material-invoices.index')" :icon="ReceiptPercentIcon" label="Facturi materiale" />
                         <NavItem :href="routeOrFallback('situatii-lucrari.index')" :disabled="routeMissing('situatii-lucrari.index')" :icon="ChartBarSquareIcon" label="Situatii de lucrari" />
-                        <NavItem :href="routeOrFallback('cost-tracking.index')" :disabled="routeMissing('cost-tracking.index')" :icon="BanknotesIcon" label="Cost tracking" />
+                        <NavItem :href="routeOrFallback('cost-tracking.index')" :disabled="routeMissing('cost-tracking.index')" :icon="BanknotesIcon" label="Cost Control Center" />
                     </div>
                 </div>
 

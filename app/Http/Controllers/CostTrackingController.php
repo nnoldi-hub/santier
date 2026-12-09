@@ -2,9 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CostEntry;
+use App\Models\Document;
+use App\Models\MaterialInvoice;
+use App\Models\Project;
+use App\Support\CostControlCenter;
 use App\Support\ExportDatasetBuilder;
 use App\Support\ExportFilter;
 use App\Support\ProjectCostCalculator;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -36,5 +42,60 @@ class CostTrackingController extends Controller
             'filters' => $filters,
             'summary' => $summary,
         ]);
+    }
+
+    /**
+     * Cost Control Center of one project: sold, budget and actual per phase,
+     * with the cost entries behind every figure.
+     */
+    public function show(Request $request, Project $project): Response
+    {
+        $this->authorize('view', $project);
+
+        $project->loadMissing('client:id,name');
+
+        return Inertia::render('CostTracking/Show', CostControlCenter::forProject($project) + [
+            'project' => [
+                'id' => $project->id,
+                'name' => $project->name,
+                'status' => $project->status,
+                'client' => $project->client?->name,
+            ],
+            'phaseOptions' => $project->phases()->orderBy('id')->get(['id', 'name'])->map(fn ($phase) => ['id' => $phase->id, 'name' => $phase->name])->values(),
+            'canEdit' => $request->user()->can('update', $project),
+            'entriesLimit' => CostControlCenter::ENTRIES_LIMIT,
+            'categoryLabels' => \App\Models\ProjectBudgetLine::$categoryLabels,
+            'atRiskTolerancePts' => ProjectCostCalculator::AT_RISK_TOLERANCE_PTS,
+        ]);
+    }
+
+    /**
+     * Moves the invoice or document behind a cost entry to a phase. The
+     * observers rewrite the ledger entry.
+     */
+    public function assignPhase(Request $request, Project $project, CostEntry $entry): RedirectResponse
+    {
+        $this->authorize('update', $project);
+        abort_unless((int) $entry->project_id === (int) $project->id, 404);
+
+        $data = $request->validate([
+            'phase_id' => ['nullable', 'integer'],
+        ]);
+
+        $phaseId = $data['phase_id'] ?? null;
+        if ($phaseId !== null) {
+            abort_unless($project->phases()->whereKey($phaseId)->exists(), 422, 'Etapa nu apartine proiectului.');
+        }
+
+        $source = $entry->source;
+        if ($source instanceof MaterialInvoice) {
+            $source->update(['phase_id' => $phaseId]);
+        } elseif ($source instanceof Document) {
+            $source->update(['stage_id' => $phaseId]);
+        } else {
+            return back()->with('error', 'Costul acesta urmeaza etapa planificarii de personal si nu se muta de aici.');
+        }
+
+        return back()->with('success', 'Costul a fost mutat pe etapa aleasa.');
     }
 }
