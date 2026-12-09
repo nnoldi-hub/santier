@@ -33,7 +33,10 @@ class CostTrackingController extends Controller
             'over_budget_count' => $projects->where('budget_status', ProjectCostCalculator::HEALTH_OVER_BUDGET)->count(),
             'at_risk_count' => $projects->where('budget_status', ProjectCostCalculator::HEALTH_AT_RISK)->count(),
             'missing_costs_count' => $projects->where('budget_status', ProjectCostCalculator::HEALTH_MISSING_COSTS)->count(),
+            // Where no forecast can be made, the cost so far stands in for it.
+            'forecast_total' => round((float) $projects->sum(fn (array $row) => (float) ($row['forecast_total'] ?? $row['actual_total'] ?? 0)), 2),
             'at_risk_tolerance_pts' => ProjectCostCalculator::AT_RISK_TOLERANCE_PTS,
+            'forecast_pace_min_progress' => ProjectCostCalculator::FORECAST_PACE_MIN_PROGRESS,
             'missing_costs_gap_pts' => ProjectCostCalculator::MISSING_COSTS_GAP_PTS,
         ];
 

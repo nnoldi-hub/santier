@@ -687,13 +687,14 @@ class ExportDatasetBuilder
 
         $rows = $projectsQuery->get()->map(function (Project $project) {
             $quotes = $project->quotes;
-            $budgetInfo = ProjectCostCalculator::projectBudget($project);
+            $projectHealth = ProjectCostCalculator::projectHealth($project);
+            $budgetInfo = $projectHealth['budget_info'];
             $budget = $budgetInfo['amount'];
             $acceptedQuotes = $quotes->where('status', 'accepted');
             $acceptedNet = (float) $acceptedQuotes->sum('total_net');
-            $actual = ProjectCostCalculator::actualCosts($project);
-            $progress = ProjectCostCalculator::progressPct($project);
-            $health = ProjectCostCalculator::budgetHealth($budget, $actual['total'], $progress);
+            $actual = $projectHealth['actual'];
+            $progress = $projectHealth['progress'];
+            $health = $projectHealth['health'];
 
             // Every comparison below is net vs net (fara TVA). Gross quote
             // totals stay in the row for the CSV, but are never compared with
@@ -725,6 +726,11 @@ class ExportDatasetBuilder
                     ->where('status', ProjectCostCalculator::CONTRACT_OVER)
                     ->count(),
                 'margin_net' => $acceptedQuotes->isNotEmpty() ? round($acceptedNet - $actual['total'], 2) : null,
+                // Estimated final cost and the margin it leaves.
+                'forecast_total' => $health['forecast'],
+                'forecast_label' => $health['forecast_label'],
+                'forecast_vs_budget' => $health['forecast_vs_budget'],
+                'forecast_margin' => ($acceptedQuotes->isNotEmpty() && $health['forecast'] !== null) ? round($acceptedNet - $health['forecast'], 2) : null,
             ];
         });
 

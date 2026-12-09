@@ -24,6 +24,7 @@
             <div class="bg-white border border-gray-200 rounded-xl p-4">
                 <div class="text-xs uppercase tracking-wider text-gray-400 mb-1">Cost real</div>
                 <div class="text-xl font-semibold text-gray-800">{{ formatCurrency(summary.actual_total) }}</div>
+                <div v-if="summary.forecast_total" class="text-xs text-gray-500 mt-1">estimat la final {{ formatCurrency(summary.forecast_total) }}</div>
             </div>
             <div class="bg-white border border-gray-200 rounded-xl p-4">
                 <div class="text-xs uppercase tracking-wider text-gray-400 mb-1">Necesita atentie</div>
@@ -47,6 +48,7 @@
                             <th class="py-2 pr-3">Acceptat</th>
                             <th class="py-2 pr-3">Cost real</th>
                             <th class="py-2 pr-3 min-w-[220px]">Buget consumat vs. progres</th>
+                            <th class="py-2 pr-3">Estimat la final</th>
                             <th class="py-2 pr-3">Stare</th>
                             <th class="py-2 pr-3">Marja</th>
                         </tr>
@@ -86,17 +88,30 @@
                                 </template>
                                 <span v-else class="text-xs text-gray-400">Seteaza bugetul proiectului</span>
                             </td>
+                            <td class="py-2 pr-3 whitespace-nowrap">
+                                <template v-if="row.forecast_total !== null && row.forecast_total !== undefined">
+                                    <div class="font-medium" :class="Number(row.forecast_vs_budget) > 0 ? 'text-red-600' : 'text-gray-800'">{{ formatCurrency(row.forecast_total) }}</div>
+                                    <div v-if="row.forecast_vs_budget !== null && row.forecast_vs_budget !== undefined" class="text-xs" :class="Number(row.forecast_vs_budget) > 0 ? 'text-red-600' : 'text-gray-500'">
+                                        {{ Number(row.forecast_vs_budget) > 0 ? '+' + formatCurrency(row.forecast_vs_budget) + ' peste buget' : 'in buget' }}
+                                    </div>
+                                </template>
+                                <span v-else class="text-gray-400">-</span>
+                            </td>
                             <td class="py-2 pr-3">
                                 <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap" :class="badgeClass(row.budget_status)">{{ row.budget_status_label }}</span>
                                 <div v-if="row.subcontractors_over_count > 0" class="text-xs text-red-600 mt-1 whitespace-nowrap">{{ row.subcontractors_over_count }} subcontr. peste contract</div>
                             </td>
-                            <td class="py-2 pr-3 font-medium" :class="marginClass(row.margin_net)">{{ formatDiff(row.margin_net) }}</td>
+                            <td class="py-2 pr-3 font-medium" :class="marginClass(row.margin_net)">
+                                {{ formatDiff(row.margin_net) }}
+                                <div v-if="row.forecast_margin !== null && row.forecast_margin !== undefined" class="text-xs font-normal" :class="marginClass(row.forecast_margin)">la final {{ formatDiff(row.forecast_margin) }}</div>
+                            </td>
                         </tr>
                     </tbody>
                 </table>
                 <p class="text-xs text-gray-500 mt-3">
                     Bara arata cat din buget s-a cheltuit, iar linia neagra progresul lucrarilor (media etapelor).
-                    „De verificat” = costurile au luat-o inainte progresului cu cel putin {{ summary.at_risk_tolerance_pts || 15 }} puncte procentuale.
+                    „Estimat la final” = de la {{ summary.forecast_pace_min_progress || 20 }}% progres, costul de pana acum impartit la progres (acelasi ritm); inainte, costul de pana acum plus bugetul lucrarii ramase.
+                    „De verificat” = costul estimat la final depaseste bugetul cu cel putin {{ summary.at_risk_tolerance_pts || 15 }}% (etapele neincepute nu intra aici).
                     „Costuri lipsa?” = progresul e cu cel putin {{ summary.missing_costs_gap_pts || 30 }} de puncte inaintea costurilor: probabil lipsesc facturi sau pontaj.
                 </p>
             </div>

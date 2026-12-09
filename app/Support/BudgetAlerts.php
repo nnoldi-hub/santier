@@ -173,7 +173,7 @@ class BudgetAlerts
         $project->ccc_budget = $budget;
         $project->ccc_actual = $actual;
         $project->ccc_progress = $progress;
-        $project->ccc_health = ProjectCostCalculator::budgetHealth($budget, $actual, $progress);
+        $project->ccc_health = ProjectCostCalculator::budgetHealth($budget, $actual, $progress, ProjectCostCalculator::phasesForecast($project, $actual));
         $project->ccc_phases = $project->phases->map(function (ProjectPhase $phase) use ($project) {
             $phaseBudget = ProjectCostCalculator::phaseBudget($project, $phase);
             $amount = $phaseBudget['source'] === ProjectCostCalculator::BUDGET_SOURCE_NONE ? null : $phaseBudget['amount'];
@@ -204,6 +204,8 @@ class BudgetAlerts
             'actual' => $scope['actual'],
             'consumed_pct' => $scope['health']['consumed_pct'],
             'progress_pct' => $scope['progress'],
+            'forecast' => $scope['health']['forecast'],
+            'forecast_label' => $scope['health']['forecast_label'],
             'url' => route('cost-tracking.show', $project->id),
         ];
     }
@@ -267,7 +269,12 @@ class BudgetAlerts
             return $where . ': progres ' . $row['progress_pct'] . '%, dar doar ' . self::pct($row['consumed_pct']) . ' din buget inregistrat. Lipsesc facturi?';
         }
 
-        return $where . ': ' . self::pct($row['consumed_pct']) . ' din buget consumat la un progres de ' . $row['progress_pct'] . '%.';
+        $sentence = $where . ': ' . self::pct($row['consumed_pct']) . ' din buget consumat la un progres de ' . $row['progress_pct'] . '%.';
+        if (($row['forecast'] ?? null) !== null) {
+            $sentence .= ' Estimat la final: ' . self::money($row['forecast']) . ' (' . $row['forecast_label'] . '), fata de bugetul de ' . self::money($row['budget']) . '.';
+        }
+
+        return $sentence;
     }
 
     public static function money(?float $value): string

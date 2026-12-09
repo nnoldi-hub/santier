@@ -36,6 +36,12 @@ class CostControlCenterTest extends TestCase
                     ->where('summary.margin', 8400)
                     ->where('summary.planned_margin', 5500)
                     ->where('summary.unassigned_actual', 600)
+                    // Forecast: Structura at its pace (11000 at 40% = 27500),
+                    // Finisaje not started at budget (3000), plus 600 without a phase.
+                    ->where('phases.0.forecast', 27500)
+                    ->where('phases.1.forecast', 3000)
+                    ->where('summary.forecast', 31100)
+                    ->where('summary.forecast_margin', -11100)
                     ->where('phases.0.key', (string) $structura->id)
                     ->where('phases.0.budget', 10000)
                     ->where('phases.0.actual', 11000)

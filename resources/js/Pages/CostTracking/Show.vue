@@ -33,15 +33,24 @@
                     <template v-if="summary.progress_pct !== null"> · progres {{ summary.progress_pct }}%</template>
                 </div>
             </div>
-            <div class="bg-white border border-gray-200 rounded-xl p-4">
-                <div class="text-xs uppercase tracking-wider text-gray-400">Marja pana acum</div>
-                <div class="text-lg font-semibold" :class="marginClass(summary.margin)">{{ money(summary.margin) }}</div>
-                <div class="text-xs text-gray-500">vandut minus cost real</div>
+            <div class="bg-white border rounded-xl p-4" :class="summary.forecast_vs_budget > 0 ? 'border-red-200 bg-red-50/40' : 'border-gray-200'">
+                <div class="text-xs uppercase tracking-wider text-gray-400">Estimat la final</div>
+                <div class="text-lg font-semibold" :class="summary.forecast_vs_budget > 0 ? 'text-red-600' : 'text-gray-800'">{{ money(summary.forecast) }}</div>
+                <div class="text-xs text-gray-500">
+                    <template v-if="summary.forecast !== null">
+                        {{ summary.forecast_label }}<template v-if="summary.forecast_vs_budget !== null"> · {{ summary.forecast_vs_budget > 0 ? '+' + money(summary.forecast_vs_budget) + ' peste buget' : 'in buget' }}</template>
+                    </template>
+                    <template v-else-if="summary.status === 'missing_costs'">nu se poate estima: lipsesc costuri</template>
+                    <template v-else>nu se poate estima inca</template>
+                </div>
             </div>
             <div class="bg-white border border-gray-200 rounded-xl p-4">
-                <div class="text-xs uppercase tracking-wider text-gray-400">Marja planificata</div>
-                <div class="text-lg font-semibold" :class="marginClass(summary.planned_margin)">{{ money(summary.planned_margin) }}</div>
-                <div class="text-xs text-gray-500">vandut minus buget</div>
+                <div class="text-xs uppercase tracking-wider text-gray-400">Marja</div>
+                <div class="text-lg font-semibold" :class="marginClass(summary.forecast_margin ?? summary.margin)">{{ money(summary.forecast_margin ?? summary.margin) }}</div>
+                <div class="text-xs text-gray-500">
+                    {{ summary.forecast_margin !== null ? 'estimata la final' : 'pana acum' }}
+                    · planificata {{ money(summary.planned_margin) }}
+                </div>
             </div>
         </div>
 
@@ -53,7 +62,7 @@
         <section class="bg-white border border-gray-200 rounded-xl p-4 mb-4">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <h3 class="font-semibold text-sm text-gray-800">Pe etape</h3>
-                <span class="text-xs text-gray-500">Apasa pe o etapa ca sa vezi costurile din spatele cifrei. Bara: buget consumat; linia neagra: progresul lucrarii.</span>
+                <span class="text-xs text-gray-500">Apasa pe o etapa ca sa vezi costurile din spatele cifrei. Bara: buget consumat; linia neagra: progresul lucrarii. Estimat final: de la 20% progres la ritmul de pana acum, inainte restul lucrarii la buget.</span>
             </div>
 
             <div v-if="rows.length === 0" class="text-sm text-gray-400">Proiectul nu are etape si nici costuri.</div>
@@ -66,6 +75,7 @@
                             <th class="py-2 pr-3 font-medium text-right">Vandut</th>
                             <th class="py-2 pr-3 font-medium text-right">Buget</th>
                             <th class="py-2 pr-3 font-medium text-right">Real</th>
+                            <th class="py-2 pr-3 font-medium text-right">Estimat final</th>
                             <th class="py-2 pr-3 font-medium w-48">Consum vs. progres</th>
                             <th class="py-2 pr-3 font-medium text-right">Marja</th>
                             <th class="py-2 pr-3 font-medium">Status</th>
@@ -91,6 +101,13 @@
                             <td class="py-2 pr-3 text-right whitespace-nowrap font-medium" :class="row.budget !== null && row.actual > row.budget ? 'text-red-600' : ''">
                                 {{ money(row.actual) }}
                                 <div class="text-xs font-normal text-gray-400">{{ categorySummary(row.actual_by_category) }}</div>
+                            </td>
+                            <td class="py-2 pr-3 text-right whitespace-nowrap">
+                                <template v-if="row.forecast !== null">
+                                    <span :class="row.forecast_vs_budget > 0 ? 'text-red-600 font-medium' : ''">{{ money(row.forecast) }}</span>
+                                    <div v-if="row.forecast_vs_budget > 0" class="text-xs text-red-600">+{{ money(row.forecast_vs_budget) }}</div>
+                                </template>
+                                <span v-else class="text-gray-400">-</span>
                             </td>
                             <td class="py-2 pr-3">
                                 <template v-if="row.consumed_pct !== null">

@@ -83,7 +83,7 @@ class CostControlCenter
         $actualTotal = round((float) $entries->sum('amount_net'), 2);
         $progress = ProjectCostCalculator::progressPct($project);
         $soldTotal = $quotes->isEmpty() ? null : round((float) $quotes->sum('total_net'), 2);
-        $health = ProjectCostCalculator::budgetHealth($budgetInfo['amount'], $actualTotal, $progress);
+        $health = ProjectCostCalculator::budgetHealth($budgetInfo['amount'], $actualTotal, $progress, ProjectCostCalculator::phasesForecast($project, $actualTotal));
 
         return [
             'summary' => [
@@ -97,6 +97,10 @@ class CostControlCenter
                 'consumed_pct' => ($budgetInfo['amount'] ?? 0) > 0 ? round($actualTotal / $budgetInfo['amount'] * 100, 1) : null,
                 'status' => $health['status'],
                 'status_label' => $health['status_label'],
+                'forecast' => $health['forecast'],
+                'forecast_label' => $health['forecast_label'],
+                'forecast_vs_budget' => $health['forecast_vs_budget'],
+                'forecast_margin' => ($soldTotal !== null && $health['forecast'] !== null) ? round($soldTotal - $health['forecast'], 2) : null,
                 'unassigned_actual' => $unassigned['actual'] ?? 0.0,
             ],
             'phases' => $phaseRows->all(),
@@ -128,6 +132,9 @@ class CostControlCenter
             'margin' => $sold !== null ? round($sold - $actual, 2) : null,
             'status' => $health['status'],
             'status_label' => $health['status_label'],
+            'forecast' => $health['forecast'],
+            'forecast_label' => $health['forecast_label'],
+            'forecast_vs_budget' => $health['forecast_vs_budget'],
         ];
     }
 

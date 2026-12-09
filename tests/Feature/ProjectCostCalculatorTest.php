@@ -293,10 +293,52 @@ class ProjectCostCalculatorTest extends TestCase
         $health = ProjectCostCalculator::budgetHealth(350000, 38800, 40);
         $this->assertSame(ProjectCostCalculator::HEALTH_ON_TRACK, $health['status']);
 
+        // A phase not started yet: materials bought in advance are not a risk.
+        $health = ProjectCostCalculator::budgetHealth(100000, 15300, 0);
+        $this->assertSame(ProjectCostCalculator::HEALTH_ON_TRACK, $health['status']);
+
         // No budget set.
         $health = ProjectCostCalculator::budgetHealth(null, 5000, 50);
         $this->assertNull($health['consumed_pct']);
         $this->assertSame(ProjectCostCalculator::HEALTH_NO_BUDGET, $health['status']);
+    }
+
+    public function test_forecast_follows_the_pace_after_twenty_percent_progress(): void
+    {
+        // 60000 spent at 40%: 150000 at the same pace, 50000 over budget.
+        $health = ProjectCostCalculator::budgetHealth(100000, 60000, 40);
+        $this->assertSame(150000.0, $health['forecast']);
+        $this->assertSame(ProjectCostCalculator::FORECAST_PACE, $health['forecast_method']);
+        $this->assertSame(50000.0, $health['forecast_vs_budget']);
+        $this->assertSame(ProjectCostCalculator::HEALTH_AT_RISK, $health['status']);
+
+        // Under 20%: cost so far plus the budget of the remaining work.
+        $health = ProjectCostCalculator::budgetHealth(100000, 12000, 10);
+        $this->assertSame(102000.0, $health['forecast']);
+        $this->assertSame(ProjectCostCalculator::FORECAST_REMAINING_AT_BUDGET, $health['forecast_method']);
+        $this->assertSame(ProjectCostCalculator::HEALTH_ON_TRACK, $health['status']);
+
+        // Under the 15% tolerance: still on track.
+        $health = ProjectCostCalculator::budgetHealth(100000, 55000, 50);
+        $this->assertSame(110000.0, $health['forecast']);
+        $this->assertSame(ProjectCostCalculator::HEALTH_ON_TRACK, $health['status']);
+
+        // Finished: the forecast is what was spent.
+        $health = ProjectCostCalculator::budgetHealth(100000, 98000, 100);
+        $this->assertSame(98000.0, $health['forecast']);
+
+        // Over budget: never below what was spent.
+        $health = ProjectCostCalculator::budgetHealth(100000, 120000, 100);
+        $this->assertSame(120000.0, $health['forecast']);
+
+        // Costs look missing: no forecast from incomplete figures.
+        $health = ProjectCostCalculator::budgetHealth(850000, 225200, 73);
+        $this->assertNull($health['forecast']);
+
+        // Without a budget the pace still gives a figure.
+        $health = ProjectCostCalculator::budgetHealth(null, 30000, 50);
+        $this->assertSame(60000.0, $health['forecast']);
+        $this->assertNull($health['forecast_vs_budget']);
     }
 
     public function test_cost_tracking_flags_spending_ahead_of_progress(): void

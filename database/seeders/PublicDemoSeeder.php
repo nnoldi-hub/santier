@@ -603,7 +603,7 @@ class PublicDemoSeeder extends Seeder
      * extra invoices, so Cost tracking shows one project of each kind:
      *
      * - Renovare Office Park - Corp A: in grafic (cheltuieli in linie cu progresul)
-     * - Constructie Hala Industriala - Faza 1: de verificat (cheltuieli peste progres)
+     * - Constructie Hala Industriala - Faza 1: de verificat (la ritmul actual, costul final trece mult peste buget)
      * - Finisaje Apartamente Bloc Nou - Etapa 2: peste buget
      * - Amenajare Showroom / Modernizare Instalatii: costuri lipsa (fara facturi la progres > 25%)
      *
@@ -611,7 +611,7 @@ class PublicDemoSeeder extends Seeder
      * (aproape de plafon), Finisaje Premium (peste contract).
      *
      * All amounts are net (fara TVA). Quote sell totals stay as seeded above;
-     * cost lines sit 15-23% under them, a realistic margin.
+     * cost lines sit 13-23% under them, a realistic margin.
      */
     private function seedCostControlScenario(int $demoTenantId, User $demoUser, string $marker): void
     {
@@ -619,7 +619,7 @@ class PublicDemoSeeder extends Seeder
             'Renovare Office Park - Corp A' => [
                 'quote_title' => 'Deviz lucrari etapa instalatii',
                 'lines' => [
-                    ['Instalatii electrice si HVAC', 'material', 'Cablu, tablouri si aparataj', 30000],
+                    ['Instalatii electrice si HVAC', 'material', 'Cablu, tablouri si aparataj', 38000],
                     ['Instalatii electrice si HVAC', 'labor', 'Manopera instalatii electrice', 26000],
                     ['Finisaje receptie si sali meeting', 'material', 'Glet, vopsea, pardoseala LVT', 22000],
                     ['Finisaje receptie si sali meeting', 'labor', 'Manopera finisaje', 18000],

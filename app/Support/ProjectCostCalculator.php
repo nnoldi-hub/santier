@@ -56,11 +56,30 @@ class ProjectCostCalculator
     public const HEALTH_NO_BUDGET = 'no_budget';
 
     /**
-     * How many percentage points spending may run ahead of physical progress
-     * before a project is flagged. Buying materials ahead of the works is
-     * normal, so a small lead is not a warning.
+     * A project or phase is flagged "De verificat" when its forecast final
+     * cost runs this many percent over the budget.
      */
-    public const AT_RISK_TOLERANCE_PTS = 15;
+    public const AT_RISK_FORECAST_OVERRUN_PCT = 15;
+
+    /** Kept for the page texts: same number as AT_RISK_FORECAST_OVERRUN_PCT. */
+    public const AT_RISK_TOLERANCE_PTS = self::AT_RISK_FORECAST_OVERRUN_PCT;
+
+    /**
+     * From this progress on, the forecast follows the pace so far (cost
+     * divided by progress). Before it, buying materials ahead of the works
+     * would distort the pace, so the rest of the work is assumed at budget.
+     */
+    public const FORECAST_PACE_MIN_PROGRESS = 20;
+
+    public const FORECAST_PACE = 'pace';
+    public const FORECAST_REMAINING_AT_BUDGET = 'remaining_at_budget';
+    public const FORECAST_PHASES = 'phases';
+
+    public static array $forecastLabels = [
+        self::FORECAST_PACE => 'la ritmul de pana acum',
+        self::FORECAST_REMAINING_AT_BUDGET => 'restul lucrarii la buget',
+        self::FORECAST_PHASES => 'suma estimarilor pe etape',
+    ];
 
     /**
      * When work is this many points ahead of recorded spending (and at least
@@ -94,12 +113,14 @@ class ProjectCostCalculator
      * the budget is not "under budget" - it is simply early. The useful
      * signal is spending that runs ahead of progress.
      *
-     * @return array{consumed_pct: ?float, gap_pts: ?float, remaining: ?float, status: string, status_label: string}
+     * @return array{forecast: ?float, forecast_method: ?string, forecast_label: ?string, forecast_vs_budget: ?float, consumed_pct: ?float, gap_pts: ?float, remaining: ?float, status: string, status_label: string}
      */
-    public static function budgetHealth(?float $budget, float $actualTotal, ?int $progressPct): array
+    public static function budgetHealth(?float $budget, float $actualTotal, ?int $progressPct, ?array $forecastOverride = null): array
     {
+        $forecast = $forecastOverride ?? self::forecast($budget, $actualTotal, $progressPct);
+
         if ($budget === null || $budget <= 0) {
-            return self::healthResult(null, null, null, self::HEALTH_NO_BUDGET);
+            return self::healthResult(null, null, null, self::HEALTH_NO_BUDGET, $forecast, $budget);
         }
 
         $consumedPct = round($actualTotal / $budget * 100, 1);
@@ -108,24 +129,136 @@ class ProjectCostCalculator
 
         if ($actualTotal > $budget) {
             $status = self::HEALTH_OVER_BUDGET;
-        } elseif ($gapPts !== null && $gapPts >= self::AT_RISK_TOLERANCE_PTS) {
-            $status = self::HEALTH_AT_RISK;
         } elseif (
             $gapPts !== null
             && $progressPct >= self::MISSING_COSTS_MIN_PROGRESS
             && -$gapPts >= self::MISSING_COSTS_GAP_PTS
         ) {
+            // Costs look incomplete: a forecast from them would be too low.
             $status = self::HEALTH_MISSING_COSTS;
+            $forecast = ['amount' => null, 'method' => null];
+        } elseif (
+            // A phase not started yet is never "at risk": money spent before
+            // the works is usually materials bought in advance.
+            $progressPct !== null && $progressPct > 0
+            && $forecast['amount'] !== null
+            && $forecast['amount'] >= $budget * (1 + self::AT_RISK_FORECAST_OVERRUN_PCT / 100)
+        ) {
+            $status = self::HEALTH_AT_RISK;
         } else {
             $status = self::HEALTH_ON_TRACK;
         }
 
-        return self::healthResult($consumedPct, $gapPts, $remaining, $status);
+        return self::healthResult($consumedPct, $gapPts, $remaining, $status, $forecast, $budget);
     }
 
-    private static function healthResult(?float $consumedPct, ?float $gapPts, ?float $remaining, string $status): array
+    /**
+     * Budget, cost, progress and health of a whole project. The forecast is
+     * the sum of the phase forecasts when the phases have budgets: the
+     * average progress would let a phase not started yet distort the pace of
+     * the others.
+     *
+     * @return array{budget: ?float, budget_info: array, actual: array, progress: ?int, health: array}
+     */
+    public static function projectHealth(Project $project): array
     {
+        $budgetInfo = self::projectBudget($project);
+        $actual = self::actualCosts($project);
+        $progress = self::progressPct($project);
+
         return [
+            'budget' => $budgetInfo['amount'],
+            'budget_info' => $budgetInfo,
+            'actual' => $actual,
+            'progress' => $progress,
+            'health' => self::budgetHealth($budgetInfo['amount'], $actual['total'], $progress, self::phasesForecast($project, $actual['total'])),
+        ];
+    }
+
+    /**
+     * Sum of the phase forecasts, plus the costs without a phase. Null when
+     * no phase has a budget (the project-level formula applies then).
+     *
+     * @return array{amount: float, method: string}|null
+     */
+    public static function phasesForecast(Project $project, float $projectActual): ?array
+    {
+        $phases = $project->phases()->get(['id', 'name', 'progress_pct']);
+        $total = 0.0;
+        $withBudget = 0;
+        $phaseActualSum = 0.0;
+
+        foreach ($phases as $phase) {
+            $budget = self::phaseBudget($project, $phase);
+            $amount = $budget['source'] === self::BUDGET_SOURCE_NONE ? null : $budget['amount'];
+            $actual = self::actualCosts($project, (int) $phase->id)['total'];
+            $phaseActualSum += $actual;
+
+            if (($amount ?? 0) > 0) {
+                $withBudget++;
+            }
+
+            $health = self::budgetHealth($amount, $actual, (int) $phase->progress_pct);
+            if ($health['forecast'] !== null) {
+                $total += $health['forecast'];
+            } else {
+                // Missing costs or nothing to go on: the budget, never below what was spent.
+                $total += max((float) ($amount ?? 0), $actual);
+            }
+        }
+
+        if ($withBudget === 0) {
+            return null;
+        }
+
+        // Costs not placed on a phase count as they are.
+        $total += max(0, $projectActual - $phaseActualSum);
+
+        return ['amount' => round(max($total, $projectActual), 2), 'method' => self::FORECAST_PHASES];
+    }
+
+    /**
+     * Estimated final cost (EAC):
+     * - from FORECAST_PACE_MIN_PROGRESS on: cost so far / progress;
+     * - before it: cost so far + the budget of the work not done yet;
+     * - never below what was already spent; null when it cannot be told.
+     *
+     * @return array{amount: ?float, method: ?string}
+     */
+    public static function forecast(?float $budget, float $actualTotal, ?int $progressPct): array
+    {
+        if ($progressPct === null) {
+            return ['amount' => null, 'method' => null];
+        }
+
+        $progress = max(0, min(100, $progressPct)) / 100;
+
+        if ($progressPct >= self::FORECAST_PACE_MIN_PROGRESS) {
+            $amount = $progress >= 1 ? $actualTotal : $actualTotal / $progress;
+
+            return ['amount' => round(max($amount, $actualTotal), 2), 'method' => self::FORECAST_PACE];
+        }
+
+        if ($budget === null || $budget <= 0) {
+            return ['amount' => null, 'method' => null];
+        }
+
+        return [
+            'amount' => round(max($actualTotal + $budget * (1 - $progress), $actualTotal), 2),
+            'method' => self::FORECAST_REMAINING_AT_BUDGET,
+        ];
+    }
+
+    private static function healthResult(?float $consumedPct, ?float $gapPts, ?float $remaining, string $status, array $forecast = ['amount' => null, 'method' => null], ?float $budget = null): array
+    {
+        $amount = $forecast['amount'];
+
+        return [
+            'forecast' => $amount,
+            'forecast_method' => $forecast['method'],
+            'forecast_label' => $forecast['method'] ? self::$forecastLabels[$forecast['method']] : null,
+            // How much the forecast runs over (+) or under (-) the budget.
+            'forecast_vs_budget' => ($amount !== null && $budget !== null && $budget > 0) ? round($amount - $budget, 2) : null,
             'consumed_pct' => $consumedPct,
             'gap_pts' => $gapPts,
             'remaining' => $remaining,

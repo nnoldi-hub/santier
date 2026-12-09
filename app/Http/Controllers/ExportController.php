@@ -249,6 +249,8 @@ class ExportController extends Controller
                 'Progres proiect %',
                 'Buget consumat %',
                 'Stare buget',
+                'Cost estimat la final (fara TVA)',
+                'Marja estimata la final',
             ],
             $projects->map(fn ($row) => [
                 $row['project_id'] ?? '',
@@ -269,6 +271,8 @@ class ExportController extends Controller
                 $row['progress_pct'] ?? '',
                 $row['budget_consumed_pct'] ?? '',
                 $row['budget_status_label'] ?? '',
+                $row['forecast_total'] ?? '',
+                $row['forecast_margin'] ?? '',
             ])->all()
         );
     }
