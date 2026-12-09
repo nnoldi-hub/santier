@@ -1,5 +1,5 @@
 ﻿<template>
-    <Head title="MODULIA - Management de santier" />
+    <Head title="MODULIA - Controlul costurilor de santier" />
 
     <div class="landing min-h-screen overflow-x-hidden text-slate-800">
         <div class="noise-layer"></div>
@@ -46,13 +46,14 @@
                         </div>
 
                         <h1 class="text-4xl sm:text-5xl lg:text-6xl font-black leading-tight text-slate-900">
-                            Management de santier
-                            <span class="text-[var(--brand-orange)]">simplu, modern</span>
-                            si masurabil.
+                            Stii in fiecare zi
+                            <span class="text-[var(--brand-orange)]">cat castigi</span>
+                            pe fiecare santier.
                         </h1>
 
                         <p class="mt-5 text-lg text-slate-600 max-w-xl">
-                            Cu Modulia, proiectele tale devin clare, ordonate si usor de controlat.
+                            Modulia pune fata in fata ce ai vandut, bugetul si costul real, pe fiecare etapa,
+                            si iti spune din timp unde o sa depasesti. Facturile de la furnizori vin direct din SPV.
                         </p>
 
                         <div class="mt-7 flex flex-wrap gap-3">
@@ -70,16 +71,16 @@
 
                         <div class="mt-8 grid grid-cols-3 gap-3 max-w-md">
                             <div class="bg-white/80 border border-slate-200 rounded-xl p-3">
-                                <div class="text-xl font-black text-slate-900">+35%</div>
-                                <div class="text-xs text-slate-500">taskuri inchise la timp</div>
+                                <div class="text-base font-black text-slate-900">Pe etape</div>
+                                <div class="text-xs text-slate-500">vandut, buget, real si estimat la final</div>
                             </div>
                             <div class="bg-white/80 border border-slate-200 rounded-xl p-3">
-                                <div class="text-xl font-black text-slate-900">-22%</div>
-                                <div class="text-xs text-slate-500">rework pe defecte</div>
+                                <div class="text-base font-black text-slate-900">e-Factura</div>
+                                <div class="text-xs text-slate-500">facturile furnizorilor, direct din SPV</div>
                             </div>
                             <div class="bg-white/80 border border-slate-200 rounded-xl p-3">
-                                <div class="text-xl font-black text-slate-900">1 click</div>
-                                <div class="text-xs text-slate-500">raport managerial</div>
+                                <div class="text-base font-black text-slate-900">Alerte</div>
+                                <div class="text-xs text-slate-500">cand o etapa o ia peste buget</div>
                             </div>
                         </div>
                     </div>
@@ -89,40 +90,48 @@
                         <div class="relative rounded-3xl border border-slate-200 bg-white/85 backdrop-blur p-5 sm:p-6 shadow-xl">
                             <div class="flex items-center justify-between mb-4">
                                 <div>
-                                    <div class="text-xs uppercase tracking-wide text-slate-500">Demo live</div>
-                                    <div class="font-semibold">Modulia Control Panel</div>
+                                    <div class="text-xs uppercase tracking-wide text-slate-500">Exemplu din contul demo</div>
+                                    <div class="font-semibold">Cost Control Center</div>
                                 </div>
-                                <div class="text-xs px-2 py-1 rounded-md bg-emerald-100 text-emerald-700">Online</div>
+                                <div class="text-xs px-2 py-1 rounded-md bg-red-100 text-red-700">Peste buget</div>
                             </div>
 
-                            <div class="space-y-3">
-                                <div class="rounded-xl border border-slate-200 p-3 flex items-center justify-between">
-                                    <div>
-                                        <div class="text-sm font-semibold">Renovare cladire birouri</div>
-                                        <div class="text-xs text-slate-500">Deadline: 18 iulie</div>
-                                    </div>
-                                    <div class="text-xs px-2 py-1 rounded-md bg-amber-100 text-amber-700">In progress</div>
+                            <div class="text-sm font-semibold text-slate-900">Finisaje apartamente - etapa 2</div>
+                            <div class="mt-3 grid grid-cols-3 gap-2 text-center">
+                                <div class="rounded-xl border border-slate-200 p-2">
+                                    <div class="text-[11px] text-slate-500">Vandut</div>
+                                    <div class="text-sm font-black">147.000</div>
                                 </div>
-                                <div class="rounded-xl border border-slate-200 p-3">
-                                    <div class="flex items-center justify-between text-xs text-slate-500 mb-2">
-                                        <span>Progres etapa finisaje</span>
-                                        <span>72%</span>
-                                    </div>
-                                    <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
-                                        <div class="h-full w-[72%] bg-gradient-to-r from-[var(--brand-orange)] to-[var(--brand-blue)]"></div>
-                                    </div>
+                                <div class="rounded-xl border border-slate-200 p-2">
+                                    <div class="text-[11px] text-slate-500">Buget cost</div>
+                                    <div class="text-sm font-black">125.000</div>
                                 </div>
-                                <div class="grid grid-cols-2 gap-3">
-                                    <div class="rounded-xl border border-slate-200 p-3">
-                                        <div class="text-xs text-slate-500">Defecte deschise</div>
-                                        <div class="text-2xl font-black">12</div>
-                                    </div>
-                                    <div class="rounded-xl border border-slate-200 p-3">
-                                        <div class="text-xs text-slate-500">Cost vs buget</div>
-                                        <div class="text-2xl font-black">96%</div>
-                                    </div>
+                                <div class="rounded-xl border border-red-200 bg-red-50 p-2">
+                                    <div class="text-[11px] text-red-600">Cost real</div>
+                                    <div class="text-sm font-black text-red-700">177.870</div>
                                 </div>
                             </div>
+
+                            <div class="mt-3 space-y-2">
+                                <div class="rounded-xl border border-slate-200 p-3">
+                                    <div class="flex items-center justify-between text-xs mb-1.5">
+                                        <span class="font-medium text-slate-700">Gleturi si zugraveli</span>
+                                        <span class="text-sky-700">Costuri lipsa?</span>
+                                    </div>
+                                    <div class="text-[11px] text-slate-500">Progres 100%, dar nicio factura inregistrata</div>
+                                </div>
+                                <div class="rounded-xl border border-red-200 p-3">
+                                    <div class="flex items-center justify-between text-xs mb-1.5">
+                                        <span class="font-medium text-slate-700">Pardoseli si tamplarie</span>
+                                        <span class="text-red-600">+122.870 peste</span>
+                                    </div>
+                                    <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+                                        <div class="h-full w-full bg-red-500"></div>
+                                    </div>
+                                    <div class="mt-1 text-[11px] text-slate-500">Cauza: o factura de subcontractor peste contract</div>
+                                </div>
+                            </div>
+                            <div class="mt-3 text-xs text-slate-500">Sume in RON, fara TVA.</div>
                         </div>
                     </div>
                 </div>
@@ -169,8 +178,8 @@
 
             <section class="max-w-6xl mx-auto px-4 sm:px-6 mt-16 sm:mt-20">
                 <h2 class="text-2xl sm:text-3xl font-black text-slate-900">Cum functioneaza Modulia</h2>
-                <p class="mt-2 text-slate-600">Treci de la haos operational la control in 3 pasi simpli.</p>
-                <div class="mt-6 grid md:grid-cols-3 gap-4">
+                <p class="mt-2 text-slate-600">Din oferta acceptata pana la alerta de buget, pe datele pe care le ai deja.</p>
+                <div class="mt-6 grid md:grid-cols-2 lg:grid-cols-4 gap-4">
                     <article v-for="step in howItWorks" :key="step.title" class="rounded-2xl border border-slate-200 bg-white p-5">
                         <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Pasul {{ step.step }}</div>
                         <h3 class="mt-2 text-lg font-bold text-slate-900">{{ step.title }}</h3>
@@ -178,35 +187,6 @@
                     </article>
                 </div>
 
-                <!-- Mockup ilustrativ (nu e screenshot real - inlocuieste cu o captura reala cand exista) -->
-                <div class="mt-4 rounded-3xl border border-slate-200 bg-white/85 backdrop-blur p-5 sm:p-6 shadow-sm">
-                    <div class="grid sm:grid-cols-3 gap-3">
-                        <div class="rounded-xl border border-slate-200 p-3">
-                            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">1. Configurare</div>
-                            <div class="mt-2 space-y-1.5">
-                                <div class="h-2 w-3/4 rounded-full bg-slate-100"></div>
-                                <div class="h-2 w-1/2 rounded-full bg-slate-100"></div>
-                            </div>
-                            <div class="mt-2 inline-flex text-[10px] px-2 py-0.5 rounded-md bg-orange-100 text-orange-700">Sablon etape</div>
-                        </div>
-                        <div class="rounded-xl border border-slate-200 p-3">
-                            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">2. Executie</div>
-                            <div class="mt-2 space-y-1.5">
-                                <div class="flex items-center gap-1.5"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span><div class="h-2 w-2/3 rounded-full bg-slate-100"></div></div>
-                                <div class="flex items-center gap-1.5"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span><div class="h-2 w-1/2 rounded-full bg-slate-100"></div></div>
-                            </div>
-                            <div class="mt-2 inline-flex text-[10px] px-2 py-0.5 rounded-md bg-blue-100 text-blue-700">Taskuri &amp; defecte</div>
-                        </div>
-                        <div class="rounded-xl border border-slate-200 p-3">
-                            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">3. Raportare</div>
-                            <div class="mt-2 flex items-center justify-between text-xs">
-                                <span class="text-slate-500">Export PDF/XLSX</span>
-                                <span class="font-black text-slate-900">1 click</span>
-                            </div>
-                            <div class="mt-2 inline-flex text-[10px] px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700">Gata pentru management</div>
-                        </div>
-                    </div>
-                </div>
             </section>
 
             <section class="max-w-6xl mx-auto px-4 sm:px-6 mt-16 sm:mt-20">
@@ -239,7 +219,7 @@
 
             <section id="module-esentiale" class="max-w-6xl mx-auto px-4 sm:px-6 mt-16 sm:mt-20">
                 <h2 class="text-2xl sm:text-3xl font-black text-slate-900">Module esentiale MODULIA</h2>
-                <p class="mt-2 text-slate-600">Ofertare inteligenta, WBS, taskuri, documente, financiar, AI si control enterprise intr-o singura platforma.</p>
+                <p class="mt-2 text-slate-600">Controlul costurilor in centru, plus ofertare, e-Factura, stoc pe santier, planificare, documente si roluri, intr-o singura platforma.</p>
 
                 <!-- Mockup ilustrativ (nu e screenshot real - inlocuieste cu o captura reala cand exista) -->
                 <div class="mt-6 rounded-3xl border border-slate-200 bg-white/85 backdrop-blur p-5 sm:p-6 shadow-sm">
@@ -301,12 +281,12 @@
                         </div>
                         <div class="mt-3 grid grid-cols-2 gap-3">
                             <div class="rounded-xl border border-slate-200 bg-white p-3">
-                                <div class="text-[11px] text-slate-500">Oferte generate AI</div>
-                                <div class="text-lg font-black text-slate-900">128</div>
+                                <div class="text-[11px] text-slate-500">Estimat la final</div>
+                                <div class="text-sm font-black text-red-700">+18% peste buget</div>
                             </div>
                             <div class="rounded-xl border border-slate-200 bg-white p-3">
-                                <div class="text-[11px] text-slate-500">Timp economisit</div>
-                                <div class="text-lg font-black text-slate-900">~6h/sapt</div>
+                                <div class="text-[11px] text-slate-500">Facturi noi din SPV</div>
+                                <div class="text-sm font-black text-slate-900">de importat</div>
                             </div>
                         </div>
                     </div>
@@ -317,27 +297,6 @@
                         <p class="text-sm text-slate-600">Trimite solicitarea si primesti PDF-ul de prezentare cu pachete, onboarding si beneficii.</p>
                     </div>
                     <button type="button" @click="openBrochureModal('why_modulia')" class="px-5 py-3 rounded-xl bg-slate-900 text-white font-semibold hover:bg-slate-800 transition">Solicita brosura</button>
-                </div>
-            </section>
-
-            <section class="max-w-6xl mx-auto px-4 sm:px-6 mt-16 sm:mt-20">
-                <h2 class="text-2xl sm:text-3xl font-black text-slate-900">Ce spun clientii pilot</h2>
-                <div class="mt-6 grid md:grid-cols-3 gap-4">
-                    <article v-for="(quote, index) in testimonials" :key="quote.name" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <div class="flex items-center gap-1 text-amber-400">
-                            <svg v-for="star in 5" :key="star" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><path d="M10 1.5l2.6 5.27 5.82.85-4.21 4.1.99 5.8L10 14.9l-5.2 2.62.99-5.8-4.21-4.1 5.82-.85z" /></svg>
-                        </div>
-                        <p class="mt-3 text-sm text-slate-700">"{{ quote.text }}"</p>
-                        <div class="mt-4 flex items-center gap-3">
-                            <div class="flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold text-white" :class="avatarColor(index)">
-                                {{ initials(quote.name) }}
-                            </div>
-                            <div>
-                                <div class="text-sm font-semibold text-slate-900">{{ quote.name }}</div>
-                                <div class="text-xs text-slate-500">{{ quote.role }}</div>
-                            </div>
-                        </div>
-                    </article>
                 </div>
             </section>
 
@@ -634,29 +593,30 @@ const props = defineProps({
 const DEFAULT_LANDING_VIDEO_URL = '';
 
 const painPoints = [
-    { icon: PuzzlePieceIcon, title: 'Taskuri pierdute', text: 'Ai un backlog clar pe proiect, responsabil si deadline, fara mesaje imprastiate.' },
-    { icon: ClockIcon, title: 'Etape intarziate', text: 'Monitorizezi progresul zilnic si intervii inainte sa intarzie santierul.' },
-    { icon: MagnifyingGlassIcon, title: 'Lipsa vizibilitate', text: 'Dashboard unificat pentru status, cost, defecte si decizii operative.' },
-    { icon: WrenchScrewdriverIcon, title: 'Defecte deschise', text: 'Snag list cu prioritati, asignare si due date pana la rezolvare.' },
-    { icon: FolderIcon, title: 'Oferte dispersate', text: 'Versionare devize si istoric centralizat, usor de comparat.' },
-    { icon: ArrowUpTrayIcon, title: 'Rapoarte lente', text: 'Export XLSX/PDF managerial cu filtre avansate in cateva secunde.' },
+    { icon: BanknotesIcon, title: 'Profitul il afli la final', text: 'Vezi marja pe fiecare santier si etapa pe parcurs, nu dupa receptie, cand nu mai poti corecta nimic.' },
+    { icon: ClockIcon, title: 'Depasirile se vad prea tarziu', text: 'Estimatul la final iti arata de la jumatatea etapei unde o sa iesi peste buget.' },
+    { icon: FolderIcon, title: 'Facturi introduse de mana', text: 'Facturile furnizorilor vin din SPV, cu liniile lor; alegi doar proiectul si etapa.' },
+    { icon: MagnifyingGlassIcon, title: 'Costuri care lipsesc', text: 'Modulia semnaleaza etapele cu lucrari facute dar fara facturi sau pontaj inregistrate.' },
+    { icon: WrenchScrewdriverIcon, title: 'Subcontractori peste contract', text: 'Vezi cat ai contractat si cat ti-a facturat fiecare subcontractor, cu avertizare la 90%.' },
+    { icon: PuzzlePieceIcon, title: 'Material care dispare', text: 'Stoc pe fiecare santier: intrat din facturi, consumat pe etape, transferat sau returnat.' },
 ];
 
 const features = [
-    { icon: LightBulbIcon, title: 'Ofertare inteligenta', text: 'Generezi oferte in cateva minute, cu sabloane inteligente, costuri reale si timeline automat. Modulia invata din ofertele tale si devine tot mai precisa.' },
-    { icon: Squares2X2Icon, title: 'Proiecte & WBS', text: 'Structura clara pe etape, taskuri si progres. Totul modular, exact ca brandul Modulia.' },
-    { icon: CheckCircleIcon, title: 'Taskuri & Progres', text: 'Vezi ce se intampla pe santier in timp real. Actualizari, poze, rapoarte, responsabilitati - totul intr-un singur loc.' },
-    { icon: CalendarDaysIcon, title: 'Calendar & Planificare', text: 'Planificare vizuala, clara, fara haos. Stii mereu cine, ce si cand lucreaza.' },
-    { icon: FolderIcon, title: 'Documente', text: 'Documente ordonate, aprobari, versiuni, exporturi. Totul masurabil si usor de gasit.' },
-    { icon: BanknotesIcon, title: 'Financiar & Cost Tracking', text: 'Costuri reale, materiale, manopera, profit, devize. Totul transparent si masurabil.' },
-    { icon: CpuChipIcon, title: 'AI Tools', text: 'AI care te ajuta sa generezi oferte, sa analizezi proiecte si sa vezi riscurile din timp. Modern, rapid, inteligent.' },
-    { icon: ShieldCheckIcon, title: 'Roluri & Permisiuni Enterprise', text: 'Control complet asupra accesului. Superadmin, Admin firma, roluri custom, permisiuni granulare.' },
+    { icon: BanknotesIcon, title: 'Cost Control Center', text: 'Pentru fiecare proiect si etapa: vandut, buget de cost, cost real, estimat la final si marja. Un click pe o cifra iti arata facturile din spatele ei.' },
+    { icon: ArrowUpTrayIcon, title: 'e-Factura din SPV', text: 'Conectezi contul ANAF o data; facturile primite se descarca automat, cu liniile lor, si intra pe proiect fara sa le mai tastezi.' },
+    { icon: Squares2X2Icon, title: 'Buget pe etape', text: 'Bugetul se genereaza din oferta acceptata, pe etape si categorii, cu versiuni cand il ajustezi.' },
+    { icon: PuzzlePieceIcon, title: 'Stoc pe santier', text: 'Materialele din facturi intra pe stocul santierului; consumul se trece pe etapa, cu bon de consum; transferurile muta si costul.' },
+    { icon: LightBulbIcon, title: 'Ofertare', text: 'Oferte cu sabloane, preturi de cost si de vanzare pe etape, versiuni si aprobare online de catre client.' },
+    { icon: CheckCircleIcon, title: 'Executie & progres', text: 'Etape, taskuri, defecte, pontaj si rapoarte de santier, legate de acelasi proiect si de aceleasi costuri.' },
+    { icon: CalendarDaysIcon, title: 'Planificare', text: 'Organizarea santierului pe etape: echipe, materiale, utilaje si subcontractori, cu calendar.' },
+    { icon: ShieldCheckIcon, title: 'Roluri & istoric', text: 'Fiecare cont isi vede doar datele lui; roluri si permisiuni pe utilizator si istoric al modificarilor financiare.' },
 ];
 
 const howItWorks = [
-    { step: 1, title: 'Configurezi proiectul in 10 minute', text: 'Pornesti cu sabloane de etape, responsabili si termene. Echipa vede imediat ce are de facut.' },
-    { step: 2, title: 'Executi si urmaresti progresul zilnic', text: 'Taskuri, defecte si costuri intr-un singur tablou de bord, fara fisiere imprastiate.' },
-    { step: 3, title: 'Raportezi clar catre management', text: 'Exporti PDF/XLSX, verifici riscuri si iei decizii pe date reale, nu pe presupuneri.' },
+    { step: 1, title: 'Oferta acceptata devine buget', text: 'Cand clientul accepta oferta, Modulia genereaza bugetul de cost pe etape si categorii.' },
+    { step: 2, title: 'Costurile vin singure', text: 'Facturile din SPV, facturile subcontractorilor si pontajul intra in registrul de costuri al proiectului.' },
+    { step: 3, title: 'Vezi unde pierzi bani', text: 'Pe fiecare etapa: vandut, buget, real si estimat la final, cu marja si cauza fiecarei depasiri.' },
+    { step: 4, title: 'Afli la timp', text: 'Alerta cand o etapa trece in risc sau peste buget si un rezumat in fiecare luni dimineata.' },
 ];
 
 const audiences = [
@@ -673,29 +633,10 @@ const whyModulia = [
     { title: 'Scalabil de la pilot la enterprise', text: 'Incepi simplu si extinzi cu roluri, aprobari, branding si automatizari pe masura ce cresti.' },
 ];
 
-const testimonials = [
-    { name: 'Andrei Pop', role: 'Director Operatiuni, firma renovari', text: 'In primele 2 saptamani am redus timpul de urmarire a taskurilor cu aproape 30%.' },
-    { name: 'Mihai Ionescu', role: 'Project Manager, antreprenor general', text: 'E prima data cand avem status clar pe defecte si termene, fara apeluri continue.' },
-    { name: 'Ioana Matei', role: 'Administrator, companie constructii', text: 'Rapoartele catre management sunt gata in minute. Inainte pierdeam ore in Excel.' },
-];
 
 const landingVideo = computed(() => resolveLandingVideo(props.landingVideoUrl || DEFAULT_LANDING_VIDEO_URL));
 const socialLinksToRender = computed(() => buildSocialLinks(props.socialLinks || {}));
 
-const AVATAR_COLORS = ['bg-[var(--brand-orange)]', 'bg-[var(--brand-blue)]', 'bg-slate-700'];
-
-function avatarColor(index) {
-    return AVATAR_COLORS[index % AVATAR_COLORS.length];
-}
-
-function initials(name) {
-    return String(name || '')
-        .split(' ')
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((part) => part.charAt(0).toUpperCase())
-        .join('');
-}
 
 const pricingInterval = ref('monthly');
 

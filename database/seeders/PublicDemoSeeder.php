@@ -9,6 +9,7 @@ use App\Models\Document;
 use App\Models\Equipment;
 use App\Models\Material;
 use App\Models\MaterialInvoice;
+use App\Models\MaterialInvoiceLine;
 use App\Models\PhaseTeamAssignment;
 use App\Models\Project;
 use App\Models\ProjectPhase;
@@ -595,6 +596,7 @@ class PublicDemoSeeder extends Seeder
 
         $this->seedAdditionalDemoProjects($demoTenantId, $demoUser, $marker, $supplierContractor, $finishesContractor);
         $this->seedCostControlScenario($demoTenantId, $demoUser, $marker);
+        $this->seedSiteStockScenario($demoTenantId, $demoUser, $marker);
     }
 
     /**
@@ -783,6 +785,67 @@ class PublicDemoSeeder extends Seeder
                 ]);
             }
         }
+    }
+
+    /**
+     * Site stock for demos (Hala Industriala): the concrete invoice has lines
+     * with materials, so concrete and rebar enter the site stock; part is
+     * consumed on the structure phase and some rebar moves to another site.
+     */
+    private function seedSiteStockScenario(int $demoTenantId, User $demoUser, string $marker): void
+    {
+        \App\Support\TenantContext::runAs($demoTenantId, function () use ($demoTenantId, $demoUser, $marker) {
+            $project = Project::query()
+                ->where('tenant_id', $demoTenantId)
+                ->where('name', 'Constructie Hala Industriala - Faza 1')
+                ->where('notes', 'like', '%' . $marker . '%')
+                ->first();
+            $invoice = $project ? MaterialInvoice::query()->where('project_id', $project->id)->where('invoice_no', 'DEMO-HALA-BETON-02')->first() : null;
+            $phase = $project ? ProjectPhase::query()->where('project_id', $project->id)->where('name', 'Structura de rezistenta si fundatie')->first() : null;
+
+            if (! $project || ! $invoice || ! $phase) {
+                return;
+            }
+
+            $concrete = Material::create([
+                'tenant_id' => $demoTenantId, 'code' => 'DEMO-BETON-C25', 'name' => 'Beton C25/30', 'category' => 'Structura',
+                'unit' => 'mc', 'unit_price' => 420, 'active' => true, 'notes' => $marker,
+            ]);
+            $rebar = Material::create([
+                'tenant_id' => $demoTenantId, 'code' => 'DEMO-OTEL-PC52', 'name' => 'Otel beton PC52', 'category' => 'Structura',
+                'unit' => 'kg', 'unit_price' => 4, 'active' => true, 'notes' => $marker,
+            ]);
+
+            // 200 mc x 420 + 6500 kg x 4 = 110.000, the invoice's net amount.
+            foreach ([[$concrete, 200, 'mc', 420], [$rebar, 6500, 'kg', 4]] as $index => [$material, $quantity, $unit, $price]) {
+                MaterialInvoiceLine::create([
+                    'tenant_id' => $demoTenantId,
+                    'material_invoice_id' => $invoice->id,
+                    'material_id' => $material->id,
+                    'line_no' => $index + 1,
+                    'description' => $material->name,
+                    'quantity' => $quantity,
+                    'unit' => $unit,
+                    'unit_price' => $price,
+                    'amount_net' => $quantity * $price,
+                    'vat_pct' => 21,
+                ]);
+            }
+
+            \App\Support\SiteStock::consume($project, $phase, now()->subDays(2)->toDateString(), [
+                ['material_id' => $concrete->id, 'unit' => 'mc', 'quantity' => 150],
+                ['material_id' => $rebar->id, 'unit' => 'kg', 'quantity' => 5200],
+            ], 'Turnare fundatii axele A-D', $demoUser->id);
+
+            $target = Project::query()
+                ->where('tenant_id', $demoTenantId)
+                ->where('name', 'Extindere Depozit Logistic Nord')
+                ->first();
+
+            if ($target) {
+                \App\Support\SiteStock::transfer($project, $target, $rebar->id, 'kg', 400, now()->subDay()->toDateString(), 'Surplus armatura mutat pe depozit', $demoUser->id);
+            }
+        });
     }
 
     /**

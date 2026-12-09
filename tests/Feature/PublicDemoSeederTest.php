@@ -25,7 +25,7 @@ class PublicDemoSeederTest extends TestCase
         $this->assertSame(6, Project::query()->count());
         $this->assertSame(3, Client::query()->count());
         $this->assertSame(5, Contractor::query()->count());
-        $this->assertSame(5, Material::query()->count());
+        $this->assertSame(7, Material::query()->count());
         $this->assertSame(4, Equipment::query()->count());
         $this->assertSame(2, Team::query()->count());
 
@@ -55,7 +55,7 @@ class PublicDemoSeederTest extends TestCase
         $this->assertSame(6, Project::query()->count());
         $this->assertSame(3, Client::query()->count());
         $this->assertSame(5, Contractor::query()->count());
-        $this->assertSame(5, Material::query()->count());
+        $this->assertSame(7, Material::query()->count());
         $this->assertSame(4, Equipment::query()->count());
         $this->assertSame(2, Team::query()->count());
         $this->assertSame(1, User::query()->where('email', config('demo.email'))->count());

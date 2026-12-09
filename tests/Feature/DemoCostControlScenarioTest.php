@@ -46,6 +46,24 @@ class DemoCostControlScenarioTest extends TestCase
         $this->assertLessThan(0, $rows['Finisaje Apartamente Bloc Nou - Etapa 2']['margin_net']);
     }
 
+    public function test_demo_has_site_stock_on_the_industrial_hall(): void
+    {
+        $this->seed(PublicDemoSeeder::class);
+
+        $project = \App\Models\Project::query()->where('name', 'Constructie Hala Industriala - Faza 1')->firstOrFail();
+        $rows = collect(\App\Support\SiteStock::rows($project))->keyBy('material');
+
+        $this->assertSame(50.0, $rows['Beton C25/30']['on_site']);
+        $this->assertSame(150.0, $rows['Beton C25/30']['consumed']);
+        $this->assertSame(900.0, $rows['Otel beton PC52']['on_site']);
+        $this->assertSame(400.0, $rows['Otel beton PC52']['transferred_out']);
+
+        // Seeding twice (nightly refresh) does not duplicate the stock.
+        $this->seed(PublicDemoSeeder::class);
+        $project = \App\Models\Project::query()->where('name', 'Constructie Hala Industriala - Faza 1')->firstOrFail();
+        $this->assertSame(50.0, collect(\App\Support\SiteStock::rows($project))->keyBy('material')['Beton C25/30']['on_site']);
+    }
+
     public function test_demo_shows_each_subcontractor_contract_state(): void
     {
         $this->seed(PublicDemoSeeder::class);

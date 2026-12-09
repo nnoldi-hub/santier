@@ -2,19 +2,19 @@
     <h2 style="margin: 0 0 10px; color: #0f172a;">Buna{{ $invite->contact_name ? ', ' . $invite->contact_name : '' }}!</h2>
 
     <p style="margin: 0 0 12px;">
-        Va scriu din partea <strong>Modulia</strong>, o platforma moderna de management de santier, pentru
-        firma <strong>{{ $invite->company_name }}</strong>.
+        Va scriu din partea <strong>Modulia</strong>, o platforma care arata in fiecare zi cat castiga o firma
+        de constructii pe fiecare santier, pentru firma <strong>{{ $invite->company_name }}</strong>.
     </p>
 
     <p style="margin: 0 0 12px;">
-        Cu Modulia, proiectele devin clare, ordonate si usor de controlat: proiecte si etape, taskuri si
-        defecte, echipe si utilaje, financiar si rapoarte - totul intr-un singur loc.
+        Modulia pune fata in fata ce ati vandut, bugetul si costul real, pe fiecare etapa, si va avertizeaza
+        din timp unde se depaseste bugetul.
     </p>
 
     <ul style="margin: 0 0 14px; padding-left: 18px;">
-        <li>+35% taskuri inchise la timp</li>
-        <li>-22% rework pe defecte</li>
-        <li>Raport managerial la 1 click</li>
+        <li>Vandut, buget, cost real si estimat la final, pe fiecare etapa</li>
+        <li>Facturile furnizorilor descarcate automat din SPV (e-Factura)</li>
+        <li>Alerta cand o etapa trece peste buget si rezumat in fiecare luni</li>
     </ul>
 
     <p style="margin: 0 0 16px;">
