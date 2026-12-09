@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[ObservedBy(CostSourceObserver::class)]
+#[ObservedBy([CostSourceObserver::class, \App\Observers\StockReceiptObserver::class])]
 class MaterialInvoice extends Model
 {
     use BelongsToTenant, RecordsChangeHistory, SoftDeletes;

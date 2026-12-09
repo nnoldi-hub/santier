@@ -18,6 +18,7 @@ Schedule::call(fn () => Artisan::call('notifications:send-operational-reminders'
 Schedule::call(fn () => Artisan::call('briefing:send-daily'))->everyFiveMinutes();
 Schedule::call(fn () => Artisan::call('emails:poll-prospect-inbox'))->everyFiveMinutes();
 Schedule::call(fn () => Artisan::call('backup:run'))->dailyAt('02:30');
+Schedule::call(fn () => Artisan::call('stock:rebuild-receipts'))->dailyAt('02:40');
 Schedule::call(fn () => Artisan::call('costs:rebuild-ledger'))->dailyAt('02:45');
 Schedule::call(fn () => Artisan::call('efactura:sync-inbox'))->hourlyAt(15);
 Schedule::call(fn () => Artisan::call('budgets:check-alerts'))->hourlyAt(50);

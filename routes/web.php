@@ -575,6 +575,10 @@ Route::middleware('auth')->group(function () {
         Route::get('documente-subcontractori', [ContractorController::class, 'subcontractors'])->name('documente-subcontractori.index');
         Route::get('cost-tracking', [CostTrackingController::class, 'index'])->name('cost-tracking.index');
         Route::get('cost-tracking/{project}', [CostTrackingController::class, 'show'])->name('cost-tracking.show');
+        Route::get('projects/{project}/stoc', [\App\Http\Controllers\SiteStockController::class, 'show'])->name('projects.stock.show');
+        Route::post('projects/{project}/stoc/consum', [\App\Http\Controllers\SiteStockController::class, 'consume'])->name('projects.stock.consume');
+        Route::post('projects/{project}/stoc/miscare', [\App\Http\Controllers\SiteStockController::class, 'move'])->name('projects.stock.move');
+        Route::delete('projects/{project}/stoc/{movement}', [\App\Http\Controllers\SiteStockController::class, 'destroy'])->name('projects.stock.destroy');
         Route::post('cost-tracking/{project}/costuri/{entry}/etapa', [CostTrackingController::class, 'assignPhase'])->name('cost-tracking.entries.phase');
         Route::get('stage-progress', [StageProgressController::class, 'index'])->name('stage-progress.index');
         Route::resource('defects', DefectController::class)->except('show');

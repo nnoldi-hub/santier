@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * One line of a material invoice, as the supplier wrote it, linked to the
  * app's material when known. Amounts are net (fara TVA).
  */
+#[\Illuminate\Database\Eloquent\Attributes\ObservedBy(\App\Observers\StockReceiptObserver::class)]
 class MaterialInvoiceLine extends Model
 {
     use BelongsToTenant;

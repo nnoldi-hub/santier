@@ -11,6 +11,7 @@
             <div class="flex items-center gap-2">
                 <span class="inline-flex items-center rounded-full px-3 py-1 text-sm font-medium" :class="badgeClass(summary.status)">{{ summary.status_label }}</span>
                 <Link :href="route('projects.budget.show', project.id)" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Buget pe etape</Link>
+                <Link :href="route('projects.stock.show', project.id)" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Stoc santier</Link>
             </div>
         </div>
 
@@ -208,6 +209,10 @@
                     </div>
                     <div v-if="!row.tracked" class="text-xs text-gray-400 mt-1">Costul real pentru aceasta categorie nu se inregistreaza inca.</div>
                 </div>
+                <div v-if="stock && stock.has_movements" class="mt-3 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">
+                    Din materialele facturate: {{ money(stock.consumed_value) }} consumate pe etape, {{ money(stock.on_site_value) }} inca pe santier.
+                    <Link :href="route('projects.stock.show', project.id)" class="text-sky-700 hover:underline">Stoc santier</Link>
+                </div>
             </section>
 
             <section class="bg-white border border-gray-200 rounded-xl p-4">
@@ -261,6 +266,7 @@ const props = defineProps({
     phaseOptions: { type: Array, default: () => [] },
     canEdit: { type: Boolean, default: false },
     categoryLabels: { type: Object, default: () => ({}) },
+    stock: { type: Object, default: null },
 });
 
 const selected = ref(null);

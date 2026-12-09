@@ -111,6 +111,7 @@ class CostControlCenter
             'entriesTotal' => $entries->count(),
             'subcontractors' => ProjectCostCalculator::subcontractorContracts($project),
             'hasActiveBudget' => (bool) $activeBudget,
+            'stock' => SiteStock::summary($project),
         ];
     }
 

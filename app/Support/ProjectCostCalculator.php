@@ -330,7 +330,14 @@ class ProjectCostCalculator
                 $query->whereNull('payment_status')->orWhere('payment_status', '!=', 'cancelled');
             })
             ->get(['amount_net', 'amount_vat', 'amount_total'])
-            ->sum(fn (MaterialInvoice $invoice) => self::materialInvoiceNetAmount($invoice));
+            ->sum(fn (MaterialInvoice $invoice) => self::materialInvoiceNetAmount($invoice))
+            // Material moved to or from another site carries its cost along.
+            + (float) \App\Models\SiteStockMovement::query()
+                ->where('tenant_id', $project->tenant_id)
+                ->where('project_id', $project->id)
+                ->whereIn('type', \App\Models\SiteStockMovement::TRANSFER_TYPES)
+                ->when($phaseId !== null, fn ($query) => $query->where('phase_id', $phaseId))
+                ->sum('amount_net');
     }
 
     public static function actualDocumentsCost(Project $project, ?int $phaseId = null): float

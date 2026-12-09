@@ -8,6 +8,7 @@ use App\Models\MaterialInvoice;
 use App\Models\Scopes\TenantScope;
 use App\Models\SiteStaffPlan;
 use App\Models\SiteStaffTimeEntry;
+use App\Models\SiteStockMovement;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -18,7 +19,10 @@ use Illuminate\Database\Eloquent\Model;
  * - material invoice: net amount, unless cancelled;
  * - document: only invoices (ProjectCostCalculator::COST_DOCUMENT_TYPES),
  *   net of VAT, unless cancelled;
- * - timesheet entry: hours x the staff plan's hourly rate.
+ * - timesheet entry: hours x the staff plan's hourly rate;
+ * - stock transfer between sites: the material's value leaves one project
+ *   and enters the other (receipts and consumption do not change the cost:
+ *   the invoice already counts).
  */
 class CostLedger
 {
@@ -29,6 +33,7 @@ class CostLedger
             $source instanceof Document => self::syncDocument($source),
             $source instanceof SiteStaffTimeEntry => self::syncTimeEntry($source),
             $source instanceof SiteStaffPlan => self::syncStaffPlan($source),
+            $source instanceof SiteStockMovement => self::syncStockMovement($source),
             default => null,
         };
     }
@@ -52,6 +57,28 @@ class CostLedger
             'incurred_on' => $invoice->issue_date,
             'contractor_id' => null,
             'description' => $invoice->invoice_no ? 'Factura materiale ' . $invoice->invoice_no : 'Factura materiale',
+        ]);
+    }
+
+    public static function syncStockMovement(SiteStockMovement $movement): void
+    {
+        if (! in_array($movement->type, SiteStockMovement::TRANSFER_TYPES, true)) {
+            self::remove($movement);
+
+            return;
+        }
+
+        $out = $movement->type === SiteStockMovement::TYPE_TRANSFER_OUT;
+
+        self::write($movement, [
+            'project_id' => $movement->project_id,
+            'phase_id' => $movement->phase_id,
+            'category' => CostEntry::CATEGORY_MATERIALS,
+            'amount_net' => (float) $movement->amount_net,
+            'vat_amount' => null,
+            'incurred_on' => $movement->moved_on,
+            'contractor_id' => null,
+            'description' => ($out ? 'Transfer material catre alt santier' : 'Transfer material de la alt santier'),
         ]);
     }
 
@@ -158,6 +185,7 @@ class CostLedger
             MaterialInvoice::class => fn () => MaterialInvoice::withoutGlobalScope(TenantScope::class)->withTrashed(),
             Document::class => fn () => Document::withoutGlobalScope(TenantScope::class)->withTrashed()->whereIn('type', ProjectCostCalculator::COST_DOCUMENT_TYPES),
             SiteStaffTimeEntry::class => fn () => SiteStaffTimeEntry::withoutGlobalScope(TenantScope::class),
+            SiteStockMovement::class => fn () => SiteStockMovement::withoutGlobalScope(TenantScope::class)->whereIn('type', SiteStockMovement::TRANSFER_TYPES),
         ];
 
         foreach ($sources as $class => $queryFactory) {
