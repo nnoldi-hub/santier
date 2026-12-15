@@ -117,7 +117,7 @@
                 <div class="font-medium text-sm text-gray-800 mb-2">{{ keyForm.id ? 'Modifica cheia' : 'Cheie noua' }}</div>
                 <div class="grid gap-2 sm:grid-cols-2">
                     <input v-model="keyForm.name" type="text" placeholder="Nume, ex. Dupa suprafata" class="rounded-lg border border-gray-300 px-3 py-2 text-sm" />
-                    <select v-model="keyForm.method" class="rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                    <select v-model="keyForm.method" class="rounded-lg border border-gray-300 px-3 py-2 text-sm" @change="methodChanged">
                         <option v-for="(label, method) in methods" :key="method" :value="method">{{ label }}</option>
                     </select>
                 </div>
@@ -135,7 +135,14 @@
                         <span class="text-xs text-gray-400">{{ preview[project.id] !== undefined ? percent(preview[project.id]) : '' }}</span>
                     </label>
                 </div>
-                <button v-if="keyForm.method === 'area'" type="button" class="mt-2 text-xs text-sky-700 hover:underline" @click="sameAreaForAll">Aceeasi suprafata ca prima hala pentru toate</button>
+                <div v-if="keyForm.method !== 'equal'" class="mt-2 flex flex-wrap items-center gap-3 text-xs">
+                    <button type="button" class="text-sky-700 hover:underline" @click="sameAreaForAll">
+                        Copiaza valoarea primei hale la toate celelalte
+                    </button>
+                    <span v-if="keyForm.method === 'percent'" :class="Math.abs(percentTotal - 100) < 0.01 ? 'text-emerald-700' : 'text-amber-700'">
+                        Total: {{ number(percentTotal) }}% din 100%
+                    </span>
+                </div>
                 <p v-if="keyError" class="mt-2 text-sm text-red-600">{{ keyError }}</p>
                 <div class="mt-3 flex gap-2">
                     <button type="submit" :disabled="keyForm.processing" class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">Salveaza cheia</button>
@@ -218,12 +225,22 @@ function editKey(key) {
     props.projects.forEach((project) => { keyForm.included[project.id] = key.weights[project.id] !== undefined; });
 }
 
+const percentTotal = computed(() => props.projects.reduce((sum, project) => sum + Number(keyForm.weights[project.id] || 0), 0));
+
+// Copies the first hall's value to every other hall (the different one is
+// then changed by hand).
 function sameAreaForAll() {
-    const first = props.projects.find((project) => Number(keyForm.weights[project.id] || 0) > 0);
-    if (!first) return;
-    props.projects.forEach((project) => {
-        if (!keyForm.weights[project.id]) keyForm.weights[project.id] = keyForm.weights[first.id];
-    });
+    const first = props.projects[0];
+    const value = first ? keyForm.weights[first.id] : null;
+    if (!value) return;
+    props.projects.forEach((project) => { keyForm.weights[project.id] = value; });
+    keyForm.clearErrors();
+}
+
+// m2 and percentages are different numbers: start the new method empty.
+function methodChanged() {
+    keyForm.weights = {};
+    keyForm.clearErrors();
 }
 
 function saveKey() {
