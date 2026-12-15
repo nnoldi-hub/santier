@@ -64,6 +64,7 @@ class MaterialInvoiceController extends Controller
             'filters' => $filters,
             'projects' => DemoScope::applyProjectScope(Project::query(), $user)->orderBy('name')->get(['id', 'name']),
             'paymentStatuses' => MaterialInvoice::$paymentStatusLabels,
+            'costCategories' => MaterialInvoice::$costCategoryLabels,
             'summary' => [
                 'total_count' => (int) ($summary->total_count ?? 0),
                 'unpaid_exposure' => (float) ($summary->unpaid_exposure ?? 0),
@@ -98,6 +99,7 @@ class MaterialInvoiceController extends Controller
             ]),
             'materials' => Material::where('tenant_id', $tenantId)->orderBy('name')->get(['id', 'name', 'unit']),
             'paymentStatuses' => MaterialInvoice::$paymentStatusLabels,
+            'costCategories' => MaterialInvoice::$costCategoryLabels,
             'suppliers' => Supplier::where('tenant_id', $tenantId)->orderBy('name')->get(['id', 'name']),
         ]);
     }
@@ -159,6 +161,7 @@ class MaterialInvoiceController extends Controller
             ]),
             'materials' => Material::where('tenant_id', $tenantId)->orderBy('name')->get(['id', 'name', 'unit']),
             'paymentStatuses' => MaterialInvoice::$paymentStatusLabels,
+            'costCategories' => MaterialInvoice::$costCategoryLabels,
             'suppliers' => Supplier::where('tenant_id', $tenantId)->orderBy('name')->get(['id', 'name']),
         ]);
     }

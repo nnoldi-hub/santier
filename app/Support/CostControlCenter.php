@@ -244,7 +244,7 @@ class CostControlCenter
     private static function entryRow(CostEntry $entry): array
     {
         [$sourceLabel, $url, $assignable] = match ($entry->source_type) {
-            (new MaterialInvoice())->getMorphClass() => ['Factura materiale', route('material-invoices.edit', $entry->source_id), true],
+            (new MaterialInvoice())->getMorphClass() => [MaterialInvoice::$costCategoryDocumentLabels[$entry->category] ?? 'Factura materiale', route('material-invoices.edit', $entry->source_id), true],
             (new Document())->getMorphClass() => ['Document subcontractor', route('documents.edit', $entry->source_id), true],
             (new \App\Models\Expense())->getMorphClass() => ['Cheltuiala', route('expenses.index'), false],
             (new SiteStaffTimeEntry())->getMorphClass() => ['Pontaj', null, false],

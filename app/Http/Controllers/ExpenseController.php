@@ -56,6 +56,7 @@ class ExpenseController extends Controller
                 'date' => $expense->incurred_on?->format('Y-m-d'),
                 'description' => $expense->description,
                 'payee' => $expense->payee,
+                'payee_cui' => $expense->payee_cui,
                 'document_no' => $expense->document_no,
                 'category_label' => Expense::$categoryLabels[$expense->category] ?? $expense->category,
                 'amount_net' => (float) $expense->amount_net,
@@ -82,6 +83,7 @@ class ExpenseController extends Controller
         $data = $request->validate([
             'description' => ['required', 'string', 'max:255'],
             'payee' => ['nullable', 'string', 'max:255'],
+            'payee_cui' => ['nullable', 'string', 'max:20', 'regex:/^\s*(RO)?\s*\d{2,10}\s*$/i'],
             'document_no' => ['nullable', 'string', 'max:100'],
             'incurred_on' => ['required', 'date'],
             'category' => ['required', Rule::in(array_keys(Expense::$categoryLabels))],
@@ -93,6 +95,7 @@ class ExpenseController extends Controller
         ], [
             'project_id.required_without' => 'Alege santierul sau o cheie de impartire.',
             'allocation_key_id.required_without' => 'Alege santierul sau o cheie de impartire.',
+            'payee_cui.regex' => 'CUI-ul are doar cifre, eventual cu RO in fata (ex. RO35695784).',
         ]);
 
         $key = ! empty($data['allocation_key_id']) ? AllocationKey::query()->findOrFail($data['allocation_key_id']) : null;
@@ -112,6 +115,8 @@ class ExpenseController extends Controller
                 'category' => $data['category'],
                 'description' => $data['description'],
                 'payee' => $data['payee'] ?? null,
+                // Digits only, like the supplier CUIs from e-Factura.
+                'payee_cui' => ! empty($data['payee_cui']) ? preg_replace('/\D/', '', $data['payee_cui']) : null,
                 'document_no' => $data['document_no'] ?? null,
                 'incurred_on' => $data['incurred_on'],
                 'amount_net' => $data['amount_net'],

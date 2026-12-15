@@ -119,6 +119,7 @@ class EFacturaImporter
                 'amount_total' => $parsed['totals']['total'],
                 'currency' => $parsed['currency'],
                 'payment_status' => $choices['payment_status'],
+                'cost_category' => array_key_exists($choices['cost_category'] ?? '', MaterialInvoice::$costCategoryLabels) ? $choices['cost_category'] : 'materials',
                 'source' => MaterialInvoice::SOURCE_EFACTURA_XML,
                 'original_file_path' => $storedPath,
                 'notes' => $label . ' importata din e-Factura (' . count($parsed['lines']) . ' linii).',

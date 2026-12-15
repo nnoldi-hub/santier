@@ -73,6 +73,13 @@
 
                 <div class="bg-white border border-gray-200 rounded-xl p-5">
                     <h3 class="font-semibold text-sm text-gray-800 mb-3">3. Pe ce proiect intra costul</h3>
+                    <div class="mb-3 flex flex-wrap items-center gap-2 text-sm">
+                        <label class="text-gray-600">Ce este factura:</label>
+                        <select v-model="importForm.cost_category" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                            <option v-for="(label, key) in costCategories" :key="key" :value="key">{{ label }}</option>
+                        </select>
+                        <span v-if="importForm.cost_category !== 'materials'" class="text-xs text-gray-500">Liniile raman ca text si nu intra pe stocul santierului.</span>
+                    </div>
                     <div v-if="allocationKeys.length" class="mb-3 flex flex-wrap items-center gap-3 text-sm">
                         <label class="flex items-center gap-2"><input v-model="shared" type="checkbox" /> Cheltuiala comuna: o impart pe centre de cost</label>
                         <select v-if="shared" v-model="importForm.allocation_key_id" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
@@ -166,6 +173,7 @@ const props = defineProps({
     preview: { type: Object, default: null },
     projects: { type: Array, default: () => [] },
     allocationKeys: { type: Array, default: () => [] },
+    costCategories: { type: Object, default: () => ({ materials: 'Materiale' }) },
     materials: { type: Array, default: () => [] },
     paymentStatusOptions: { type: Array, default: () => [] },
 });
@@ -185,6 +193,7 @@ const shared = ref(false);
 const importForm = useForm({
     token: '',
     allocation_key_id: '',
+    cost_category: 'materials',
     project_id: '',
     phase_id: '',
     payment_status: 'unpaid',

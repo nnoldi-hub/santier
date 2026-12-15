@@ -50,7 +50,9 @@ class AccountantExport
 
                 $row = [
                     'date' => $invoice->issue_date?->format('Y-m-d'),
-                    'type' => $credit ? 'Storno materiale' : 'Factura materiale',
+                    'type' => $credit
+                        ? 'Storno ' . mb_strtolower(self::CATEGORY_NAMES[$invoice->costCategory()] ?? 'materiale')
+                        : (MaterialInvoice::$costCategoryDocumentLabels[$invoice->costCategory()] ?? 'Factura materiale'),
                     'number' => $invoice->invoice_no,
                     'supplier' => $invoice->supplier_name,
                     'supplier_cui' => $invoice->supplier_cui,
@@ -61,7 +63,7 @@ class AccountantExport
                     'project' => $invoice->project?->name,
                     'project_code' => $invoice->project?->cost_center_code,
                     'phase' => $invoice->phase?->name,
-                    'category' => 'Materiale',
+                    'category' => self::CATEGORY_NAMES[$invoice->costCategory()] ?? 'Materiale',
                     'payment' => MaterialInvoice::$paymentStatusLabels[$invoice->payment_status] ?? $invoice->payment_status,
                     'source' => $invoice->source === MaterialInvoice::SOURCE_EFACTURA_XML ? 'e-Factura' : 'Introdusa manual',
                     'allocation' => '',
@@ -119,7 +121,7 @@ class AccountantExport
                     'type' => 'Cheltuiala',
                     'number' => $expense->document_no,
                     'supplier' => $expense->payee,
-                    'supplier_cui' => null,
+                    'supplier_cui' => $expense->payee_cui,
                     'net' => round($net, 2),
                     'vat' => $vat !== null ? round($vat, 2) : null,
                     'total' => round($net + (float) $vat, 2),

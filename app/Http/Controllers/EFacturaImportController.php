@@ -101,6 +101,7 @@ class EFacturaImportController extends Controller
                 'suggestions' => SupplierProductMatcher::suggestForLines($tenantId, $parsed['supplier']['cui'], $parsed['lines']),
             ],
             'projects' => $this->projectOptions($request),
+            'costCategories' => MaterialInvoice::$costCategoryLabels,
             'allocationKeys' => \App\Models\AllocationKey::query()->where('tenant_id', $tenantId)->with('group:id,name')->orderBy('name')->get()
                 ->map(fn ($key) => ['id' => $key->id, 'name' => $key->name, 'group' => $key->group?->name])->values(),
             'materials' => Material::query()
@@ -125,6 +126,7 @@ class EFacturaImportController extends Controller
             'token' => ['required', 'string', 'regex:/^[0-9a-f\-]{36}\.(xml|zip)$/'],
             // A shared cost (design, permit) is split between halls with a key instead.
             'allocation_key_id' => ['nullable', 'integer', Rule::exists('allocation_keys', 'id')->where('tenant_id', $tenantId)],
+            'cost_category' => ['nullable', Rule::in(array_keys(MaterialInvoice::$costCategoryLabels))],
             'project_id' => ['required_without:allocation_key_id', 'nullable', 'integer', Rule::exists('projects', 'id')->where('tenant_id', $tenantId)],
             'phase_id' => ['nullable', 'integer', Rule::exists('project_phases', 'id')->where('project_id', $request->integer('project_id'))],
             'payment_status' => ['required', Rule::in(array_keys(MaterialInvoice::$paymentStatusLabels))],
@@ -156,6 +158,7 @@ class EFacturaImportController extends Controller
                 'project_id' => (int) $data['project_id'],
                 'phase_id' => $data['phase_id'] ?? null,
                 'payment_status' => $data['payment_status'],
+                'cost_category' => $data['cost_category'] ?? 'materials',
                 'line_materials' => $data['line_materials'] ?? [],
             ], $storedPath);
         } catch (EFacturaParseException $exception) {

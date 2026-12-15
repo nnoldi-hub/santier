@@ -16,6 +16,31 @@ class MaterialInvoice extends Model
 {
     use BelongsToTenant, RecordsChangeHistory, SoftDeletes;
 
+    /**
+     * What the invoice is for. The e-Factura import is used for any supplier
+     * invoice, not only materials.
+     */
+    public static array $costCategoryLabels = [
+        'materials' => 'Materiale',
+        'other' => 'Servicii, taxe, proiectare',
+        'subcontractors' => 'Subcontractori',
+        'equipment' => 'Utilaje',
+        'labor' => 'Manopera',
+    ];
+
+    public static array $costCategoryDocumentLabels = [
+        'materials' => 'Factura materiale',
+        'other' => 'Factura servicii',
+        'subcontractors' => 'Factura subcontractor',
+        'equipment' => 'Factura utilaje',
+        'labor' => 'Factura manopera',
+    ];
+
+    public function costCategory(): string
+    {
+        return array_key_exists((string) $this->cost_category, self::$costCategoryLabels) ? (string) $this->cost_category : 'materials';
+    }
+
     public static array $paymentStatusLabels = [
         'unpaid' => 'Neplatita',
         'partial' => 'Partial platita',
@@ -40,6 +65,7 @@ class MaterialInvoice extends Model
         'currency',
         'payment_status',
         'source',
+        'cost_category',
         'notes',
         'original_file_path',
     ];

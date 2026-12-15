@@ -60,6 +60,8 @@ class SiteStock
             && ! $invoice->trashed()
             && $invoice->payment_status !== 'cancelled'
             && $invoice->project_id
+            // A services invoice brings nothing to the site's stock.
+            && $invoice->costCategory() === 'materials'
             && $line->material_id
             && (float) $line->quantity != 0.0
             // A cost shared between halls is not stock of any one of them.

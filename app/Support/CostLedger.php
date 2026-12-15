@@ -54,12 +54,12 @@ class CostLedger
         self::write($invoice, [
             'project_id' => $invoice->project_id,
             'phase_id' => $invoice->phase_id,
-            'category' => CostEntry::CATEGORY_MATERIALS,
+            'category' => $invoice->costCategory(),
             'amount_net' => $net,
             'vat_amount' => $invoice->amount_vat !== null ? (float) $invoice->amount_vat : null,
             'incurred_on' => $invoice->issue_date,
             'contractor_id' => null,
-            'description' => $invoice->invoice_no ? 'Factura materiale ' . $invoice->invoice_no : 'Factura materiale',
+            'description' => trim(MaterialInvoice::$costCategoryDocumentLabels[$invoice->costCategory()] . ' ' . ($invoice->invoice_no ?? '')),
         ]);
     }
 

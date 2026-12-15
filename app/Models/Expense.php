@@ -26,7 +26,7 @@ class Expense extends Model
     ];
 
     protected $fillable = [
-        'tenant_id', 'project_id', 'phase_id', 'category', 'description', 'payee', 'document_no',
+        'tenant_id', 'project_id', 'phase_id', 'category', 'description', 'payee', 'payee_cui', 'document_no',
         'incurred_on', 'amount_net', 'amount_vat', 'file_path', 'file_name', 'created_by',
     ];
 

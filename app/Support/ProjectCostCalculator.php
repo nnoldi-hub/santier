@@ -328,6 +328,20 @@ class ProjectCostCalculator
             CostEntry::CATEGORY_OTHER => 0.0,
         ];
 
+        // Supplier invoices for something else than materials (services, ...).
+        MaterialInvoice::query()
+            ->where('tenant_id', $project->tenant_id)
+            ->where('project_id', $project->id)
+            ->when($phaseId !== null, fn ($query) => $query->where('phase_id', $phaseId))
+            ->whereNotIn('id', \App\Support\CostAllocator::allocatedSourceIds((int) $project->tenant_id, MaterialInvoice::class))
+            ->where(fn ($query) => $query->whereNull('payment_status')->orWhere('payment_status', '!=', 'cancelled'))
+            ->whereNotNull('cost_category')
+            ->where('cost_category', '!=', 'materials')
+            ->get(['amount_net', 'amount_vat', 'amount_total', 'cost_category'])
+            ->each(function (MaterialInvoice $invoice) use (&$byCategory) {
+                $byCategory[$invoice->costCategory()] = ($byCategory[$invoice->costCategory()] ?? 0) + self::materialInvoiceNetAmount($invoice);
+            });
+
         // Expenses on this project (not split).
         $allocatedExpenses = \App\Support\CostAllocator::allocatedSourceIds((int) $project->tenant_id, \App\Models\Expense::class);
         \App\Models\Expense::query()
@@ -345,7 +359,7 @@ class ProjectCostCalculator
         if ($phaseId === null) {
             $shares = [
                 \App\Support\CostAllocator::allocatedToProject($project, MaterialInvoice::class, fn (MaterialInvoice $invoice) => ($invoice->trashed() || $invoice->payment_status === 'cancelled' || ! $invoice->project_id)
-                    ? null : [self::materialInvoiceNetAmount($invoice), CostEntry::CATEGORY_MATERIALS]),
+                    ? null : [self::materialInvoiceNetAmount($invoice), $invoice->costCategory()]),
                 \App\Support\CostAllocator::allocatedToProject($project, Document::class, fn (Document $document) => ($document->trashed() || ! in_array($document->type, self::COST_DOCUMENT_TYPES, true) || $document->payment_status === 'cancelled' || ! $document->project_id)
                     ? null : [self::documentNetAmount($document), CostEntry::CATEGORY_SUBCONTRACTORS]),
                 \App\Support\CostAllocator::allocatedToProject($project, \App\Models\Expense::class, fn ($expense) => [(float) $expense->amount_net, $expense->category ?: CostEntry::CATEGORY_OTHER]),
@@ -377,6 +391,7 @@ class ProjectCostCalculator
             ->where(function ($query) {
                 $query->whereNull('payment_status')->orWhere('payment_status', '!=', 'cancelled');
             })
+            ->where(fn ($query) => $query->whereNull('cost_category')->orWhere('cost_category', 'materials'))
             ->get(['amount_net', 'amount_vat', 'amount_total'])
             ->sum(fn (MaterialInvoice $invoice) => self::materialInvoiceNetAmount($invoice))
             // Material moved to or from another site carries its cost along.

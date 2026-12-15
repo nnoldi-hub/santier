@@ -13,8 +13,9 @@
                 <h3 class="font-semibold text-gray-900">Cheltuiala noua</h3>
                 <form class="mt-3 grid gap-3 sm:grid-cols-2" @submit.prevent="submit">
                     <input v-model="form.description" type="text" placeholder="Descriere, ex. Taxa autorizatie de construire" class="sm:col-span-2 rounded-lg border border-gray-300 px-3 py-2 text-sm" />
-                    <input v-model="form.payee" type="text" placeholder="Platita catre (optional), ex. Primaria Ploiesti" class="rounded-lg border border-gray-300 px-3 py-2 text-sm" />
-                    <input v-model="form.document_no" type="text" placeholder="Nr. document (optional), ex. chitanta 123" class="rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+                    <input v-model="form.payee" type="text" placeholder="Furnizor / platita catre, ex. CAD ATELIER SRL" class="rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+                    <input v-model="form.payee_cui" type="text" placeholder="CUI furnizor (optional), ex. RO35695784" class="rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+                    <input v-model="form.document_no" type="text" placeholder="Nr. factura / document, ex. CADFF 0068" class="sm:col-span-2 rounded-lg border border-gray-300 px-3 py-2 text-sm" />
                     <input v-model="form.incurred_on" type="date" class="rounded-lg border border-gray-300 px-3 py-2 text-sm" />
                     <select v-model="form.category" class="rounded-lg border border-gray-300 px-3 py-2 text-sm">
                         <option v-for="(label, key) in categories" :key="key" :value="key">{{ label }}</option>
@@ -59,7 +60,7 @@
                         <div class="min-w-0">
                             <div class="font-medium text-sm text-gray-900">{{ expense.description }}</div>
                             <div class="text-xs text-gray-500">
-                                {{ expense.date }}<span v-if="expense.payee"> · {{ expense.payee }}</span><span v-if="expense.document_no"> · {{ expense.document_no }}</span> · {{ expense.category_label }}
+                                {{ expense.date }}<span v-if="expense.payee"> · {{ expense.payee }}</span><span v-if="expense.payee_cui"> (CUI {{ expense.payee_cui }})</span><span v-if="expense.document_no"> · {{ expense.document_no }}</span> · {{ expense.category_label }}
                             </div>
                             <div class="text-xs" :class="expense.allocation ? 'text-sky-700' : 'text-gray-600'">{{ expense.allocation ? 'Impartita: ' + expense.allocation : expense.project }}</div>
                         </div>
@@ -95,6 +96,7 @@ const target = ref(props.keys.length ? 'key' : 'project');
 const form = useForm({
     description: '',
     payee: '',
+    payee_cui: '',
     document_no: '',
     incurred_on: new Date().toISOString().slice(0, 10),
     category: 'other',
@@ -115,7 +117,7 @@ function submit() {
     form.post(route('expenses.store'), {
         forceFormData: true,
         preserveScroll: true,
-        onSuccess: () => form.reset('description', 'payee', 'document_no', 'amount_net', 'amount_vat', 'file'),
+        onSuccess: () => form.reset('description', 'payee', 'payee_cui', 'document_no', 'amount_net', 'amount_vat', 'file'),
     });
 }
 

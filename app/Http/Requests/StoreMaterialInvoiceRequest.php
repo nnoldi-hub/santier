@@ -29,6 +29,7 @@ class StoreMaterialInvoiceRequest extends FormRequest
             'amount_vat' => ['required', 'numeric', 'min:-9999999999.99', 'max:9999999999.99'],
             'amount_total' => ['required', 'numeric', 'min:-9999999999.99', 'max:9999999999.99'],
             'payment_status' => ['required', Rule::in(array_keys(MaterialInvoice::$paymentStatusLabels))],
+            'cost_category' => ['nullable', Rule::in(array_keys(MaterialInvoice::$costCategoryLabels))],
             'notes' => ['nullable', 'string', 'max:4000'],
         ];
     }

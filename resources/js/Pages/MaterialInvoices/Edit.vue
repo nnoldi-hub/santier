@@ -54,6 +54,12 @@
                         </select>
                     </div>
                     <div>
+                        <label class="block text-xs text-gray-600 mb-1">Ce este factura</label>
+                        <select v-model="form.cost_category" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                            <option v-for="(label, key) in costCategories" :key="key" :value="key">{{ label }}</option>
+                        </select>
+                    </div>
+                    <div>
                         <label class="block text-xs text-gray-600 mb-1">Data emitere *</label>
                         <input v-model="form.issue_date" type="date" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
                     </div>
@@ -133,6 +139,7 @@ const props = defineProps({
     phasesByProject: Object,
     materials: Array,
     paymentStatuses: Object,
+    costCategories: { type: Object, default: () => ({ materials: 'Materiale' }) },
     suppliers: { type: Array, default: () => [] },
 });
 
@@ -149,6 +156,7 @@ const form = useForm({
     amount_vat: Number(props.invoice.amount_vat || 0),
     amount_total: Number(props.invoice.amount_total || 0),
     payment_status: props.invoice.payment_status,
+    cost_category: props.invoice.cost_category || 'materials',
     notes: props.invoice.notes || '',
 });
 
