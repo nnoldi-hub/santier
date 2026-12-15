@@ -107,7 +107,11 @@ class MonthlyCostReport
         }
 
         $from = $month->copy()->startOfMonth();
-        $attachment = TenantContext::runAs($tenantId, function () use ($tenantId, $from) {
+        $hasDocuments = TenantContext::runAs($tenantId, fn () => AccountantExport::rows($tenantId, $from, $from->copy()->endOfMonth())->isNotEmpty());
+        $report['has_documents'] = $hasDocuments;
+
+        // No cost documents in the month: an empty spreadsheet helps nobody.
+        $attachment = ! $hasDocuments ? null : TenantContext::runAs($tenantId, function () use ($tenantId, $from) {
             $path = tempnam(sys_get_temp_dir(), 'mcr');
             (new Xlsx(AccountantExport::spreadsheet($tenantId, $from, $from->copy()->endOfMonth())))->save($path);
             $content = (string) file_get_contents($path);

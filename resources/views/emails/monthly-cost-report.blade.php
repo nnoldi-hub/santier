@@ -22,7 +22,8 @@
                     <tr><td style="color: #6b7280; padding: 2px 0;">Progres lucrari</td><td style="text-align: right;">{{ $row['progress_pct'] }}%@if($row['consumed_pct'] !== null) · {{ rtrim(rtrim(number_format($row['consumed_pct'], 1, ',', '.'), '0'), ',') }}% din buget consumat @endif</td></tr>
                 @endif
                 @if($row['forecast'] !== null)
-                    <tr><td style="color: #6b7280; padding: 2px 0;">Estimat la final</td><td style="text-align: right; {{ ($row['forecast_vs_budget'] ?? 0) > 0 ? 'color: #b91c1c; font-weight: bold;' : '' }}">{{ $money($row['forecast']) }}@if(($row['forecast_vs_budget'] ?? 0) > 0) (+{{ $money($row['forecast_vs_budget']) }} peste buget)@endif</td></tr>
+                    @php $alarm = in_array($row['status'], ['over_budget', 'at_risk'], true); @endphp
+                    <tr><td style="color: #6b7280; padding: 2px 0;">Estimat la final</td><td style="text-align: right; {{ $alarm && ($row['forecast_vs_budget'] ?? 0) > 0 ? 'color: #b91c1c; font-weight: bold;' : '' }}">{{ $money($row['forecast']) }}@if(($row['forecast_vs_budget'] ?? 0) > 0) ({{ $alarm ? '+' . $money($row['forecast_vs_budget']) . ' peste buget' : 'usor peste buget, +' . $money($row['forecast_vs_budget']) }})@endif</td></tr>
                 @endif
                 @if($row['margin'] !== null)
                     <tr><td style="color: #6b7280; padding: 2px 0;">Marja {{ $row['margin_is_forecast'] ? 'estimata la final' : 'pana acum' }}</td><td style="text-align: right; color: {{ $row['margin'] < 0 ? '#b91c1c' : '#047857' }}; font-weight: bold;">{{ $money($row['margin']) }}</td></tr>
@@ -42,6 +43,10 @@
         </p>
     @endif
 
-    <p style="margin: 16px 0 0; font-size: 13px; color: #4b5563;">Atasat: documentele de cost ale lunii, pe santiere, pentru contabil.</p>
+    @if($report['has_documents'] ?? true)
+        <p style="margin: 16px 0 0; font-size: 13px; color: #4b5563;">Atasat: documentele de cost ale lunii, pe santiere, pentru contabil.</p>
+    @else
+        <p style="margin: 16px 0 0; font-size: 13px; color: #4b5563;">In {{ $report['month_label'] }} nu s-a inregistrat niciun document de cost (facturi de materiale sau de subcontractori), asa ca nu e nimic de trimis contabilului.</p>
+    @endif
     <p style="margin: 8px 0 0; font-size: 12px; color: #6b7280;">Primesti acest raport pe 1 ale fiecarei luni pentru ca esti administrator al contului.</p>
 </div>

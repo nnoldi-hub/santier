@@ -64,6 +64,37 @@ class MonthlyCostReportTest extends TestCase
         $this->assertSame('monthly_cost_report', $admin->fresh()->notifications->first()->data['event']);
     }
 
+    public function test_a_month_without_documents_has_no_attachment(): void
+    {
+        Mail::fake();
+        [$admin] = $this->scenario();
+
+        Artisan::call('reports:monthly-costs', ['--luna' => '2026-09']);
+
+        Mail::assertSent(MonthlyCostReportMail::class, function (MonthlyCostReportMail $mail) {
+            $mail->assertSeeInHtml('nu s-a inregistrat niciun document de cost');
+
+            return $mail->attachments() === [];
+        });
+    }
+
+    public function test_a_small_forecast_overrun_on_track_is_not_shown_as_an_alarm(): void
+    {
+        $mail = new MonthlyCostReportMail([
+            'month' => '2026-11', 'month_label' => 'noiembrie 2026', 'totals' => ['month_cost' => 0.0, 'actual' => 38800.0],
+            'unassigned_invoices' => 0, 'has_documents' => false,
+            'projects' => [[
+                'project_id' => 1, 'name' => 'Office Park', 'month_cost' => 0.0, 'actual' => 38800.0, 'budget' => 350000.0,
+                'consumed_pct' => 11.1, 'progress_pct' => 40, 'forecast' => 356100.0, 'forecast_vs_budget' => 6100.0,
+                'sold' => null, 'margin' => null, 'margin_is_forecast' => true, 'status' => 'on_track', 'status_label' => 'In grafic',
+                'unassigned_sum' => 0.0, 'unassigned_count' => 0, 'url' => 'https://modulia.test/cost-tracking/1',
+            ]],
+        ]);
+
+        $mail->assertSeeInHtml('usor peste buget');
+        $mail->assertDontSeeInHtml('color: #b91c1c; font-weight: bold;">356');
+    }
+
     public function test_nothing_is_sent_without_costs_or_budgets(): void
     {
         Mail::fake();
