@@ -60,7 +60,8 @@ class ProjectGroupController extends Controller
         $tenantId = TenantContext::id($request->user());
         abort_unless((int) $group->tenant_id === $tenantId, 404);
 
-        $projects = $group->projects()->get();
+        // Natural order: Hala C2 before Hala C10, as in the accounting program.
+        $projects = $group->projects()->get()->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
         $rows = $projects->map(function (Project $project) {
             $health = ProjectCostCalculator::projectHealth($project);
             $sold = (float) Quote::query()->where('tenant_id', $project->tenant_id)->where('project_id', $project->id)->where('status', 'accepted')->sum('total_net');
@@ -68,6 +69,7 @@ class ProjectGroupController extends Controller
             return [
                 'id' => $project->id,
                 'name' => $project->name,
+                'cost_center_code' => $project->cost_center_code,
                 'budget' => $health['budget'],
                 'actual' => $health['actual']['total'],
                 'progress_pct' => $health['progress'],
@@ -170,6 +172,45 @@ class ProjectGroupController extends Controller
         });
 
         return back()->with('success', $project->name . ' a fost scos de pe santier. Costurile deja impartite raman.');
+    }
+
+    /**
+     * The accounting cost centre code of each project of the site.
+     */
+    public function updateCodes(Request $request, ProjectGroup $group): RedirectResponse
+    {
+        $this->authorizeGroup($request, $group);
+
+        $data = $request->validate([
+            'codes' => ['required', 'array'],
+            'codes.*' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $projects = $group->projects()->get()->keyBy('id');
+        $codes = collect($data['codes'])
+            ->mapWithKeys(fn ($code, $projectId) => [(int) $projectId => trim((string) $code) ?: null])
+            ->filter(fn ($code, $projectId) => $projects->has($projectId));
+
+        $duplicates = $codes->filter()->map(fn ($code) => mb_strtolower($code))->duplicates();
+        if ($duplicates->isNotEmpty()) {
+            return back()->withErrors(['codes' => 'Acelasi cod apare la mai multe centre de cost: ' . $duplicates->unique()->implode(', ') . '.']);
+        }
+
+        $usedElsewhere = Project::query()
+            ->where('tenant_id', $group->tenant_id)
+            ->whereNotIn('id', $projects->keys())
+            ->whereNotNull('cost_center_code')
+            ->get(['name', 'cost_center_code'])
+            ->filter(fn (Project $project) => $codes->filter()->map(fn ($code) => mb_strtolower($code))->contains(mb_strtolower($project->cost_center_code)));
+        if ($usedElsewhere->isNotEmpty()) {
+            return back()->withErrors(['codes' => 'Codul ' . $usedElsewhere->first()->cost_center_code . ' este folosit deja la proiectul ' . $usedElsewhere->first()->name . '.']);
+        }
+
+        foreach ($codes as $projectId => $code) {
+            $projects[$projectId]->update(['cost_center_code' => $code]);
+        }
+
+        return back()->with('success', 'Codurile centrelor de cost au fost salvate.');
     }
 
     public function storeKey(Request $request, ProjectGroup $group): RedirectResponse

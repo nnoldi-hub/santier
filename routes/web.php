@@ -586,6 +586,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('santiere/{group}', [\App\Http\Controllers\ProjectGroupController::class, 'destroy'])->name('project-groups.destroy');
         Route::post('santiere/{group}/proiecte', [\App\Http\Controllers\ProjectGroupController::class, 'attach'])->name('project-groups.projects.attach');
         Route::delete('santiere/{group}/proiecte/{project}', [\App\Http\Controllers\ProjectGroupController::class, 'detach'])->name('project-groups.projects.detach');
+        Route::patch('santiere/{group}/coduri', [\App\Http\Controllers\ProjectGroupController::class, 'updateCodes'])->name('project-groups.codes.update');
         Route::post('santiere/{group}/chei', [\App\Http\Controllers\ProjectGroupController::class, 'storeKey'])->name('project-groups.keys.store');
         Route::patch('santiere/{group}/chei/{key}', [\App\Http\Controllers\ProjectGroupController::class, 'updateKey'])->name('project-groups.keys.update');
         Route::delete('santiere/{group}/chei/{key}', [\App\Http\Controllers\ProjectGroupController::class, 'destroyKey'])->name('project-groups.keys.destroy');

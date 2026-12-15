@@ -36,6 +36,7 @@
                     <thead>
                         <tr class="text-left text-xs text-gray-500 border-b">
                             <th class="py-2 pr-3 font-medium">Centru de cost</th>
+                            <th class="py-2 pr-3 font-medium">Cod contabil</th>
                             <th class="py-2 pr-3 font-medium text-right">Buget</th>
                             <th class="py-2 pr-3 font-medium text-right">Real</th>
                             <th class="py-2 pr-3 font-medium text-right">Estimat final</th>
@@ -49,6 +50,10 @@
                                 <Link :href="route('cost-tracking.show', project.id)" class="font-medium text-gray-800 hover:text-sky-700 hover:underline">{{ project.name }}</Link>
                                 <div v-if="project.progress_pct !== null" class="text-xs text-gray-500">progres {{ project.progress_pct }}%</div>
                             </td>
+                            <td class="py-2 pr-3">
+                                <input v-if="canManage" v-model="codesForm.codes[project.id]" type="text" maxlength="50" placeholder="ex. H01" class="w-24 rounded-lg border border-gray-300 px-2 py-1 text-sm" />
+                                <span v-else class="text-gray-700">{{ project.cost_center_code || '-' }}</span>
+                            </td>
                             <td class="py-2 pr-3 text-right whitespace-nowrap">{{ money(project.budget) }}</td>
                             <td class="py-2 pr-3 text-right whitespace-nowrap">{{ money(project.actual) }}</td>
                             <td class="py-2 pr-3 text-right whitespace-nowrap" :class="project.forecast_vs_budget > 0 && ['over_budget', 'at_risk'].includes(project.status) ? 'text-red-600 font-medium' : ''">{{ money(project.forecast) }}</td>
@@ -59,6 +64,13 @@
                         </tr>
                     </tbody>
                 </table>
+            </div>
+
+            <div v-if="canManage && projects.length" class="mt-3 flex flex-wrap items-center gap-3">
+                <button type="button" :disabled="codesForm.processing || !codesChanged" class="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50" @click="saveCodes">Salveaza codurile</button>
+                <button type="button" class="text-xs text-sky-700 hover:underline" @click="fillCodes">Completeaza H01, H02 ... in ordinea de mai sus</button>
+                <span class="text-xs text-gray-500">Codul din programul de contabilitate; apare in exportul pentru contabil.</span>
+                <p v-if="codesForm.errors.codes" class="w-full text-sm text-red-600">{{ codesForm.errors.codes }}</p>
             </div>
 
             <form v-if="canManage" class="mt-4 grid gap-3 md:grid-cols-2" @submit.prevent="attachForm.post(route('project-groups.projects.attach', group.id), { preserveScroll: true, onSuccess: () => attachForm.reset() })">
@@ -135,7 +147,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 
@@ -150,6 +162,28 @@ const props = defineProps({
 });
 
 const attachForm = useForm({ project_ids: [], hall_names: '' });
+
+const codesForm = useForm({ codes: {} });
+function loadCodes() {
+    const codes = {};
+    props.projects.forEach((project) => { codes[project.id] = project.cost_center_code || ''; });
+    codesForm.codes = codes;
+    codesForm.defaults({ codes: { ...codes } });
+}
+loadCodes();
+watch(() => props.projects, loadCodes);
+
+const codesChanged = computed(() => props.projects.some((project) => (codesForm.codes[project.id] || '') !== (project.cost_center_code || '')));
+
+function fillCodes() {
+    props.projects.forEach((project, index) => {
+        codesForm.codes[project.id] = 'H' + String(index + 1).padStart(2, '0');
+    });
+}
+
+function saveCodes() {
+    codesForm.patch(route('project-groups.codes.update', props.group.id), { preserveScroll: true });
+}
 const keyForm = useForm({ id: null, name: 'Dupa suprafata', method: 'area', weights: {}, included: {} });
 
 const keyError = computed(() => Object.values(keyForm.errors)[0] || null);

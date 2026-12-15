@@ -22,7 +22,7 @@ class AccountantExport
     public const COLUMNS = [
         'Data', 'Tip document', 'Numar', 'Furnizor', 'CUI furnizor',
         'Valoare fara TVA', 'TVA', 'Total', 'Moneda',
-        'Santier (centru de cost)', 'Etapa', 'Categorie', 'Status plata', 'Sursa', 'Repartizare', 'ID Modulia',
+        'Santier (centru de cost)', 'Cod centru cost', 'Etapa', 'Categorie', 'Status plata', 'Sursa', 'Repartizare', 'ID Modulia',
     ];
 
     private const CATEGORY_NAMES = [
@@ -42,7 +42,7 @@ class AccountantExport
             ->where('tenant_id', $tenantId)
             ->whereBetween('issue_date', [$from->toDateString(), $to->toDateString()])
             ->where(fn ($query) => $query->whereNull('payment_status')->orWhere('payment_status', '!=', 'cancelled'))
-            ->with(['project:id,name', 'phase:id,name'])
+            ->with(['project:id,name,cost_center_code', 'phase:id,name'])
             ->get()
             ->flatMap(function (MaterialInvoice $invoice) {
                 $net = ProjectCostCalculator::materialInvoiceNetAmount($invoice);
@@ -59,6 +59,7 @@ class AccountantExport
                     'total' => $invoice->amount_total !== null ? round((float) $invoice->amount_total, 2) : null,
                     'currency' => $invoice->currency ?: 'RON',
                     'project' => $invoice->project?->name,
+                    'project_code' => $invoice->project?->cost_center_code,
                     'phase' => $invoice->phase?->name,
                     'category' => 'Materiale',
                     'payment' => MaterialInvoice::$paymentStatusLabels[$invoice->payment_status] ?? $invoice->payment_status,
@@ -74,7 +75,7 @@ class AccountantExport
             ->where('tenant_id', $tenantId)
             ->whereIn('type', ProjectCostCalculator::COST_DOCUMENT_TYPES)
             ->whereBetween('issued_at', [$from->toDateString(), $to->toDateString()])
-            ->with(['project:id,name', 'stage:id,name', 'contractor:id,name'])
+            ->with(['project:id,name,cost_center_code', 'stage:id,name', 'contractor:id,name'])
             ->get()
             ->flatMap(function (Document $document) {
                 $net = ProjectCostCalculator::documentNetAmount($document);
@@ -92,6 +93,7 @@ class AccountantExport
                     'total' => $hasVat ? round($gross, 2) : null,
                     'currency' => 'RON',
                     'project' => $document->project?->name,
+                    'project_code' => $document->project?->cost_center_code,
                     'phase' => $document->stage?->name,
                     'category' => $document->type === 'invoice' ? 'Subcontractori' : 'Alte costuri',
                     'payment' => $document->payment_status ? (MaterialInvoice::$paymentStatusLabels[$document->payment_status] ?? $document->payment_status) : null,
@@ -106,7 +108,7 @@ class AccountantExport
         $expenses = Expense::query()
             ->where('tenant_id', $tenantId)
             ->whereBetween('incurred_on', [$from->toDateString(), $to->toDateString()])
-            ->with(['project:id,name', 'phase:id,name'])
+            ->with(['project:id,name,cost_center_code', 'phase:id,name'])
             ->get()
             ->flatMap(function (Expense $expense) {
                 $net = (float) $expense->amount_net;
@@ -123,6 +125,7 @@ class AccountantExport
                     'total' => round($net + (float) $vat, 2),
                     'currency' => 'RON',
                     'project' => $expense->project?->name,
+                    'project_code' => $expense->project?->cost_center_code,
                     'phase' => $expense->phase?->name,
                     'category' => self::CATEGORY_NAMES[$expense->category] ?? 'Alte costuri',
                     'payment' => null,
@@ -150,7 +153,7 @@ class AccountantExport
             return [$row];
         }
 
-        $projects = \App\Models\Project::query()->whereIn('id', $allocation->lines->pluck('project_id'))->pluck('name', 'id');
+        $projects = \App\Models\Project::query()->whereIn('id', $allocation->lines->pluck('project_id'))->get(['id', 'name', 'cost_center_code'])->keyBy('id');
         $net = CostAllocator::split($allocation, (float) $row['net'], $row['vat'] !== null ? (float) $row['vat'] : null);
         $totals = $row['total'] !== null ? CostAllocator::split($allocation, (float) $row['total'], null) : null;
 
@@ -159,7 +162,8 @@ class AccountantExport
                 'net' => $share['amount'],
                 'vat' => $share['vat'],
                 'total' => $totals ? $totals[$index]['amount'] : null,
-                'project' => $projects[$share['project_id']] ?? null,
+                'project' => $projects[$share['project_id']]?->name,
+                'project_code' => $projects[$share['project_id']]?->cost_center_code,
                 'phase' => null,
                 'allocation' => $allocation->key_name . ' ' . rtrim(rtrim(number_format($share['share'] * 100, 4, ',', ''), '0'), ',') . '%',
             ]);
@@ -179,8 +183,8 @@ class AccountantExport
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(12);
 
         $sheet->fromArray(self::COLUMNS, null, 'A4');
-        $sheet->getStyle('A4:P4')->getFont()->setBold(true);
-        $sheet->getStyle('A4:P4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F1F5F9');
+        $sheet->getStyle('A4:Q4')->getFont()->setBold(true);
+        $sheet->getStyle('A4:Q4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F1F5F9');
 
         $line = 5;
         foreach ($rows as $row) {
@@ -195,21 +199,21 @@ class AccountantExport
         }
 
         $sheet->getStyle('F5:H' . max(5, $line))->getNumberFormat()->setFormatCode('#,##0.00');
-        foreach (['A' => 12, 'B' => 20, 'C' => 18, 'D' => 32, 'E' => 14, 'F' => 16, 'G' => 12, 'H' => 14, 'I' => 8, 'J' => 32, 'K' => 26, 'L' => 16, 'M' => 16, 'N' => 16, 'O' => 22, 'P' => 12] as $column => $width) {
+        foreach (['A' => 12, 'B' => 20, 'C' => 18, 'D' => 32, 'E' => 14, 'F' => 16, 'G' => 12, 'H' => 14, 'I' => 8, 'J' => 32, 'K' => 14, 'L' => 26, 'M' => 16, 'N' => 16, 'O' => 16, 'P' => 22, 'Q' => 12] as $column => $width) {
             $sheet->getColumnDimension($column)->setWidth($width);
         }
         $sheet->freezePane('A5');
-        $sheet->setAutoFilter('A4:P' . max(4, $line - 1));
+        $sheet->setAutoFilter('A4:Q' . max(4, $line - 1));
 
         $summary = $spreadsheet->createSheet();
         $summary->setTitle('Total pe santiere');
         $categories = array_values(self::CATEGORY_NAMES);
-        $summary->fromArray(array_merge(['Santier (centru de cost)'], $categories, ['Total fara TVA', 'Randuri']), null, 'A1');
-        $summary->getStyle('A1:H1')->getFont()->setBold(true);
+        $summary->fromArray(array_merge(['Santier (centru de cost)', 'Cod centru cost'], $categories, ['Total fara TVA', 'Randuri']), null, 'A1');
+        $summary->getStyle('A1:I1')->getFont()->setBold(true);
 
         $line = 2;
         foreach ($rows->groupBy(fn ($row) => $row['project'] ?? 'Fara santier')->sortKeys() as $project => $group) {
-            $values = [$project];
+            $values = [$project, $group->first()['project_code'] ?? null];
             foreach ($categories as $category) {
                 $values[] = round((float) $group->where('category', $category)->sum('net'), 2);
             }
@@ -217,8 +221,8 @@ class AccountantExport
             $values[] = $group->count();
             $summary->fromArray($values, null, 'A' . $line++, true);
         }
-        $summary->getStyle('B2:G' . max(2, $line))->getNumberFormat()->setFormatCode('#,##0.00');
-        foreach (['A' => 36, 'B' => 14, 'C' => 14, 'D' => 16, 'E' => 14, 'F' => 14, 'G' => 16, 'H' => 10] as $column => $width) {
+        $summary->getStyle('C2:H' . max(2, $line))->getNumberFormat()->setFormatCode('#,##0.00');
+        foreach (['A' => 36, 'B' => 14, 'C' => 14, 'D' => 14, 'E' => 16, 'F' => 14, 'G' => 14, 'H' => 16, 'I' => 10] as $column => $width) {
             $summary->getColumnDimension($column)->setWidth($width);
         }
 

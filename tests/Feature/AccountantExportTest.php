@@ -63,9 +63,9 @@ class AccountantExportTest extends TestCase
         $this->assertSame('F-1', $book->getSheet(0)->getCell('C5')->getValue());
 
         $summary = $book->getSheetByName('Total pe santiere')->toArray(null, true, false, false);
-        $this->assertSame(['Santier (centru de cost)', 'Materiale', 'Manopera', 'Subcontractori', 'Utilaje', 'Alte costuri', 'Total fara TVA', 'Randuri'], $summary[0]);
-        $this->assertSame(['Bloc', 0, 0, 5000, 0, 0, 5000, 1], [$summary[1][0], (int) $summary[1][1], (int) $summary[1][2], (int) $summary[1][3], (int) $summary[1][4], (int) $summary[1][5], (int) $summary[1][6], (int) $summary[1][7]]);
-        $this->assertSame(['Hala', 800], [$summary[2][0], (int) $summary[2][6]]);
+        $this->assertSame(['Santier (centru de cost)', 'Cod centru cost', 'Materiale', 'Manopera', 'Subcontractori', 'Utilaje', 'Alte costuri', 'Total fara TVA', 'Randuri'], $summary[0]);
+        $this->assertSame(['Bloc', 0, 0, 5000, 0, 0, 5000, 1], [$summary[1][0], (int) $summary[1][2], (int) $summary[1][3], (int) $summary[1][4], (int) $summary[1][5], (int) $summary[1][6], (int) $summary[1][7], (int) $summary[1][8]]);
+        $this->assertSame(['Hala', 800], [$summary[2][0], (int) $summary[2][7]]);
     }
 
     public function test_invalid_month_is_refused(): void

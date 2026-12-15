@@ -197,6 +197,34 @@ class CostAllocationTest extends TestCase
         $this->assertSame('Dupa suprafata 9,434%', $first['allocation']);
     }
 
+    public function test_cost_centre_codes_are_saved_in_natural_order_and_exported(): void
+    {
+        [$user, $group, $halls, $key] = $this->site();
+
+        $this->actingAs($user)->get(route('project-groups.show', $group))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('projects.1.name', 'Hala 2')
+                ->where('projects.10.name', 'Hala 11'));
+
+        $codes = collect($halls)->mapWithKeys(fn ($hall, $index) => [$hall->id => 'H' . str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT)])->all();
+        $this->actingAs($user)->patch(route('project-groups.codes.update', $group), ['codes' => $codes])->assertSessionHas('success');
+        $this->assertSame('H11', $halls[10]->fresh()->cost_center_code);
+
+        // The same code twice is refused.
+        $codes[$halls[1]->id] = 'H01';
+        $this->actingAs($user)->patch(route('project-groups.codes.update', $group), ['codes' => $codes])->assertSessionHasErrors('codes');
+        $this->assertSame('H02', $halls[1]->fresh()->cost_center_code);
+
+        $invoice = $this->invoice($halls[0], 21200, '2026-11-05');
+        CostAllocator::apply($invoice, $key, $user->id);
+        $rows = AccountantExport::rows(1, Carbon::parse('2026-11-01'), Carbon::parse('2026-11-30'));
+        $this->assertSame('H11', $rows->firstWhere('project', 'Hala 11')['project_code']);
+
+        $book = AccountantExport::spreadsheet(1, Carbon::parse('2026-11-01'), Carbon::parse('2026-11-30'));
+        $this->assertSame('Cod centru cost', $book->getSheet(0)->getCell('K4')->getValue());
+        $this->assertSame('Cod centru cost', $book->getSheetByName('Total pe santiere')->getCell('B1')->getValue());
+    }
+
     public function test_cost_control_center_offers_the_site_keys(): void
     {
         [$user, $group, $halls, $key] = $this->site();
