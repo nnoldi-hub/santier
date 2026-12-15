@@ -41,7 +41,7 @@ class CostControlCenter
             ->where('project_id', $project->id)
             ->orderByDesc('incurred_on')
             ->orderByDesc('id')
-            ->get(['id', 'phase_id', 'category', 'source_type', 'source_id', 'amount_net', 'incurred_on', 'description']);
+            ->get(['id', 'phase_id', 'category', 'source_type', 'source_id', 'split_no', 'amount_net', 'incurred_on', 'description']);
 
         $quotes = self::acceptedQuotes($project);
         $sold = self::soldByPhase($quotes, $phases);
@@ -206,8 +206,7 @@ class CostControlCenter
                     'budget' => $budget,
                     'actual' => $spent,
                     'consumed_pct' => ($budget ?? 0) > 0 ? round($spent / $budget * 100, 1) : null,
-                    // The ledger has no equipment or "other" costs yet.
-                    'tracked' => in_array($category, [CostEntry::CATEGORY_MATERIALS, CostEntry::CATEGORY_LABOR, CostEntry::CATEGORY_SUBCONTRACTORS], true),
+                    'tracked' => true,
                 ];
             })
             ->filter(fn (array $row) => ($row['budget'] ?? 0) > 0 || $row['actual'] > 0)
@@ -247,8 +246,17 @@ class CostControlCenter
         [$sourceLabel, $url, $assignable] = match ($entry->source_type) {
             (new MaterialInvoice())->getMorphClass() => ['Factura materiale', route('material-invoices.edit', $entry->source_id), true],
             (new Document())->getMorphClass() => ['Document subcontractor', route('documents.edit', $entry->source_id), true],
+            (new \App\Models\Expense())->getMorphClass() => ['Cheltuiala', route('expenses.index'), false],
             (new SiteStaffTimeEntry())->getMorphClass() => ['Pontaj', null, false],
+            (new \App\Models\SiteStockMovement())->getMorphClass() => ['Transfer de material', null, false],
             default => ['Cost', null, false],
+        };
+
+        $sourceKey = match ($entry->source_type) {
+            (new MaterialInvoice())->getMorphClass() => 'material_invoice',
+            (new Document())->getMorphClass() => 'document',
+            (new \App\Models\Expense())->getMorphClass() => 'expense',
+            default => null,
         };
 
         return [
@@ -261,8 +269,12 @@ class CostControlCenter
             'source_label' => $sourceLabel,
             'url' => $url,
             // Invoices and documents can be moved to a phase from here; a
-            // timesheet entry follows the phase of its staff plan.
-            'assignable' => $assignable,
+            // timesheet entry follows the phase of its staff plan. A cost
+            // split between projects has no phase.
+            'assignable' => $assignable && (int) $entry->split_no === 0,
+            'source_key' => $sourceKey,
+            'source_id' => (int) $entry->source_id,
+            'split' => (int) $entry->split_no > 0,
         ];
     }
 

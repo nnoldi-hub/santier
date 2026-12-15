@@ -12,6 +12,7 @@
                 <span class="inline-flex items-center rounded-full px-3 py-1 text-sm font-medium" :class="badgeClass(summary.status)">{{ summary.status_label }}</span>
                 <Link :href="route('projects.budget.show', project.id)" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Buget pe etape</Link>
                 <Link :href="route('projects.stock.show', project.id)" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Stoc santier</Link>
+                <Link v-if="group" :href="route('project-groups.show', group.id)" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">{{ group.name }}</Link>
             </div>
         </div>
 
@@ -187,6 +188,15 @@
                                     <option value="">Pune pe etapa...</option>
                                     <option v-for="phase in phaseOptions" :key="phase.id" :value="phase.id">{{ phase.name }}</option>
                                 </select>
+                                <select
+                                    v-if="canEdit && allocationKeys.length && entry.source_key && !entry.split"
+                                    class="border border-gray-300 rounded px-2 py-1 text-xs mr-2"
+                                    @change="split(entry, $event.target.value); $event.target.value = ''"
+                                >
+                                    <option value="">Imparte pe...</option>
+                                    <option v-for="key in allocationKeys" :key="key.id" :value="key.id">{{ key.name }}</option>
+                                </select>
+                                <button v-if="canEdit && entry.split && entry.source_key !== 'expense'" type="button" class="text-xs text-gray-500 hover:underline mr-2" @click="unsplit(entry)">anuleaza impartirea</button>
                                 <a v-if="entry.url" :href="entry.url" class="text-xs text-sky-700 hover:underline">Deschide</a>
                             </td>
                         </tr>
@@ -271,6 +281,8 @@ const props = defineProps({
     canEdit: { type: Boolean, default: false },
     categoryLabels: { type: Object, default: () => ({}) },
     stock: { type: Object, default: null },
+    allocationKeys: { type: Array, default: () => [] },
+    group: { type: Object, default: null },
 });
 
 const selected = ref(null);
@@ -305,6 +317,18 @@ function phaseName(key) {
 function assign(entry, phaseId) {
     if (!phaseId) return;
     router.post(route('cost-tracking.entries.phase', [props.project.id, entry.id]), { phase_id: Number(phaseId) }, { preserveScroll: true });
+}
+
+function split(entry, keyId) {
+    if (!keyId) return;
+    const key = props.allocationKeys.find((item) => String(item.id) === String(keyId));
+    if (!window.confirm('Imparti tot costul „' + (entry.description || entry.source_label) + '” pe centrele de cost dupa cheia „' + (key?.name || '') + '”?')) return;
+    router.post(route('cost-allocations.store'), { type: entry.source_key, id: entry.source_id, allocation_key_id: Number(keyId) }, { preserveScroll: true });
+}
+
+function unsplit(entry) {
+    if (!window.confirm('Anulezi impartirea? Tot costul revine pe proiectul documentului.')) return;
+    router.delete(route('cost-allocations.destroy'), { data: { type: entry.source_key, id: entry.source_id }, preserveScroll: true });
 }
 
 function categorySummary(byCategory) {

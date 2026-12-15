@@ -69,6 +69,7 @@
                     </button>
                     <div v-show="sections.projects" class="mt-1 space-y-1 pl-2 border-l border-gray-800">
                         <NavItem :href="routeOrFallback('projects.index')" :disabled="routeMissing('projects.index')" :icon="FolderIcon" label="Toate proiectele" />
+                        <NavItem :href="routeOrFallback('project-groups.index')" :disabled="routeMissing('project-groups.index')" :icon="BuildingOffice2Icon" label="Santiere cu mai multe hale" />
                         <NavItem :href="routeOrFallback('wbs.index')" :disabled="routeMissing('wbs.index')" :icon="PuzzlePieceIcon" label="Etape de lucru (WBS)" />
                         <NavItem :href="routeOrFallback('stage-reports.index')" :disabled="routeMissing('stage-reports.index')" :icon="PresentationChartBarIcon" label="Rapoarte de progres" />
                     </div>
@@ -119,6 +120,7 @@
                         <NavItem :href="routeOrFallback('material-invoices.index')" :disabled="routeMissing('material-invoices.index')" :icon="ReceiptPercentIcon" label="Facturi materiale" />
                         <NavItem :href="routeOrFallback('situatii-lucrari.index')" :disabled="routeMissing('situatii-lucrari.index')" :icon="ChartBarSquareIcon" label="Situatii de lucrari" />
                         <NavItem :href="routeOrFallback('cost-tracking.index')" :disabled="routeMissing('cost-tracking.index')" :icon="BanknotesIcon" label="Cost Control Center" />
+                        <NavItem :href="routeOrFallback('expenses.index')" :disabled="routeMissing('expenses.index')" :icon="ReceiptPercentIcon" label="Cheltuieli (taxe, avize)" />
                     </div>
                 </div>
 

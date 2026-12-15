@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Document;
+use App\Models\Expense;
 use App\Models\MaterialInvoice;
 use App\Models\TenantCompany;
 use Illuminate\Support\Carbon;
@@ -21,7 +22,15 @@ class AccountantExport
     public const COLUMNS = [
         'Data', 'Tip document', 'Numar', 'Furnizor', 'CUI furnizor',
         'Valoare fara TVA', 'TVA', 'Total', 'Moneda',
-        'Santier (centru de cost)', 'Etapa', 'Categorie', 'Status plata', 'Sursa', 'ID Modulia',
+        'Santier (centru de cost)', 'Etapa', 'Categorie', 'Status plata', 'Sursa', 'Repartizare', 'ID Modulia',
+    ];
+
+    private const CATEGORY_NAMES = [
+        'materials' => 'Materiale',
+        'labor' => 'Manopera',
+        'subcontractors' => 'Subcontractori',
+        'equipment' => 'Utilaje',
+        'other' => 'Alte costuri',
     ];
 
     /**
@@ -35,11 +44,11 @@ class AccountantExport
             ->where(fn ($query) => $query->whereNull('payment_status')->orWhere('payment_status', '!=', 'cancelled'))
             ->with(['project:id,name', 'phase:id,name'])
             ->get()
-            ->map(function (MaterialInvoice $invoice) {
+            ->flatMap(function (MaterialInvoice $invoice) {
                 $net = ProjectCostCalculator::materialInvoiceNetAmount($invoice);
                 $credit = $net < 0;
 
-                return [
+                $row = [
                     'date' => $invoice->issue_date?->format('Y-m-d'),
                     'type' => $credit ? 'Storno materiale' : 'Factura materiale',
                     'number' => $invoice->invoice_no,
@@ -54,8 +63,11 @@ class AccountantExport
                     'category' => 'Materiale',
                     'payment' => MaterialInvoice::$paymentStatusLabels[$invoice->payment_status] ?? $invoice->payment_status,
                     'source' => $invoice->source === MaterialInvoice::SOURCE_EFACTURA_XML ? 'e-Factura' : 'Introdusa manual',
+                    'allocation' => '',
                     'id' => 'MI-' . $invoice->id,
                 ];
+
+                return self::splitRows($invoice, $row);
             });
 
         $documents = Document::query()
@@ -64,12 +76,12 @@ class AccountantExport
             ->whereBetween('issued_at', [$from->toDateString(), $to->toDateString()])
             ->with(['project:id,name', 'stage:id,name', 'contractor:id,name'])
             ->get()
-            ->map(function (Document $document) {
+            ->flatMap(function (Document $document) {
                 $net = ProjectCostCalculator::documentNetAmount($document);
                 $gross = (float) ($document->amount ?? 0);
                 $hasVat = is_numeric($document->type_data['tva_pct'] ?? null) && (float) $document->type_data['tva_pct'] > 0 && $document->type === 'invoice';
 
-                return [
+                $row = [
                     'date' => $document->issued_at?->format('Y-m-d'),
                     'type' => $document->type === 'invoice' ? 'Factura subcontractor' : 'Factura resursa',
                     'number' => $document->invoice_number ?: $document->title,
@@ -84,13 +96,74 @@ class AccountantExport
                     'category' => $document->type === 'invoice' ? 'Subcontractori' : 'Alte costuri',
                     'payment' => $document->payment_status ? (MaterialInvoice::$paymentStatusLabels[$document->payment_status] ?? $document->payment_status) : null,
                     'source' => 'Document',
+                    'allocation' => '',
                     'id' => 'DOC-' . $document->id,
                 ];
+
+                return self::splitRows($document, $row);
             });
 
-        return $invoices->concat($documents)
+        $expenses = Expense::query()
+            ->where('tenant_id', $tenantId)
+            ->whereBetween('incurred_on', [$from->toDateString(), $to->toDateString()])
+            ->with(['project:id,name', 'phase:id,name'])
+            ->get()
+            ->flatMap(function (Expense $expense) {
+                $net = (float) $expense->amount_net;
+                $vat = $expense->amount_vat !== null ? (float) $expense->amount_vat : null;
+
+                return self::splitRows($expense, [
+                    'date' => $expense->incurred_on?->format('Y-m-d'),
+                    'type' => 'Cheltuiala',
+                    'number' => $expense->document_no,
+                    'supplier' => $expense->payee,
+                    'supplier_cui' => null,
+                    'net' => round($net, 2),
+                    'vat' => $vat !== null ? round($vat, 2) : null,
+                    'total' => round($net + (float) $vat, 2),
+                    'currency' => 'RON',
+                    'project' => $expense->project?->name,
+                    'phase' => $expense->phase?->name,
+                    'category' => self::CATEGORY_NAMES[$expense->category] ?? 'Alte costuri',
+                    'payment' => null,
+                    'source' => $expense->description,
+                    'allocation' => '',
+                    'id' => 'CH-' . $expense->id,
+                ]);
+            });
+
+        return $invoices->concat($documents)->concat($expenses)
             ->sortBy([['date', 'asc'], ['number', 'asc']])
             ->values();
+    }
+
+    /**
+     * A cost split between halls: one row per cost centre, with its share of
+     * the net, VAT and total (adding up to the document to the ban).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function splitRows(\Illuminate\Database\Eloquent\Model $source, array $row): array
+    {
+        $allocation = CostAllocator::for($source);
+        if ($allocation === null || $allocation->lines->isEmpty()) {
+            return [$row];
+        }
+
+        $projects = \App\Models\Project::query()->whereIn('id', $allocation->lines->pluck('project_id'))->pluck('name', 'id');
+        $net = CostAllocator::split($allocation, (float) $row['net'], $row['vat'] !== null ? (float) $row['vat'] : null);
+        $totals = $row['total'] !== null ? CostAllocator::split($allocation, (float) $row['total'], null) : null;
+
+        return array_map(function (array $share, int $index) use ($row, $projects, $totals, $allocation) {
+            return array_merge($row, [
+                'net' => $share['amount'],
+                'vat' => $share['vat'],
+                'total' => $totals ? $totals[$index]['amount'] : null,
+                'project' => $projects[$share['project_id']] ?? null,
+                'phase' => null,
+                'allocation' => $allocation->key_name . ' ' . rtrim(rtrim(number_format($share['share'] * 100, 4, ',', ''), '0'), ',') . '%',
+            ]);
+        }, $net, array_keys($net));
     }
 
     public static function spreadsheet(int $tenantId, Carbon $from, Carbon $to): Spreadsheet
@@ -106,8 +179,8 @@ class AccountantExport
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(12);
 
         $sheet->fromArray(self::COLUMNS, null, 'A4');
-        $sheet->getStyle('A4:O4')->getFont()->setBold(true);
-        $sheet->getStyle('A4:O4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F1F5F9');
+        $sheet->getStyle('A4:P4')->getFont()->setBold(true);
+        $sheet->getStyle('A4:P4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F1F5F9');
 
         $line = 5;
         foreach ($rows as $row) {
@@ -122,31 +195,30 @@ class AccountantExport
         }
 
         $sheet->getStyle('F5:H' . max(5, $line))->getNumberFormat()->setFormatCode('#,##0.00');
-        foreach (['A' => 12, 'B' => 20, 'C' => 18, 'D' => 32, 'E' => 14, 'F' => 16, 'G' => 12, 'H' => 14, 'I' => 8, 'J' => 32, 'K' => 26, 'L' => 16, 'M' => 16, 'N' => 16, 'O' => 12] as $column => $width) {
+        foreach (['A' => 12, 'B' => 20, 'C' => 18, 'D' => 32, 'E' => 14, 'F' => 16, 'G' => 12, 'H' => 14, 'I' => 8, 'J' => 32, 'K' => 26, 'L' => 16, 'M' => 16, 'N' => 16, 'O' => 22, 'P' => 12] as $column => $width) {
             $sheet->getColumnDimension($column)->setWidth($width);
         }
         $sheet->freezePane('A5');
-        $sheet->setAutoFilter('A4:O' . max(4, $line - 1));
+        $sheet->setAutoFilter('A4:P' . max(4, $line - 1));
 
         $summary = $spreadsheet->createSheet();
         $summary->setTitle('Total pe santiere');
-        $summary->fromArray(['Santier (centru de cost)', 'Materiale', 'Subcontractori', 'Alte costuri', 'Total fara TVA', 'Documente'], null, 'A1');
-        $summary->getStyle('A1:F1')->getFont()->setBold(true);
+        $categories = array_values(self::CATEGORY_NAMES);
+        $summary->fromArray(array_merge(['Santier (centru de cost)'], $categories, ['Total fara TVA', 'Randuri']), null, 'A1');
+        $summary->getStyle('A1:H1')->getFont()->setBold(true);
 
         $line = 2;
         foreach ($rows->groupBy(fn ($row) => $row['project'] ?? 'Fara santier')->sortKeys() as $project => $group) {
-            $byCategory = fn (string $category) => round((float) $group->where('category', $category)->sum('net'), 2);
-            $summary->fromArray([
-                $project,
-                $byCategory('Materiale'),
-                $byCategory('Subcontractori'),
-                $byCategory('Alte costuri'),
-                round((float) $group->sum('net'), 2),
-                $group->count(),
-            ], null, 'A' . $line++, true);
+            $values = [$project];
+            foreach ($categories as $category) {
+                $values[] = round((float) $group->where('category', $category)->sum('net'), 2);
+            }
+            $values[] = round((float) $group->sum('net'), 2);
+            $values[] = $group->count();
+            $summary->fromArray($values, null, 'A' . $line++, true);
         }
-        $summary->getStyle('B2:E' . max(2, $line))->getNumberFormat()->setFormatCode('#,##0.00');
-        foreach (['A' => 36, 'B' => 16, 'C' => 16, 'D' => 16, 'E' => 16, 'F' => 12] as $column => $width) {
+        $summary->getStyle('B2:G' . max(2, $line))->getNumberFormat()->setFormatCode('#,##0.00');
+        foreach (['A' => 36, 'B' => 14, 'C' => 14, 'D' => 16, 'E' => 14, 'F' => 14, 'G' => 16, 'H' => 10] as $column => $width) {
             $summary->getColumnDimension($column)->setWidth($width);
         }
 

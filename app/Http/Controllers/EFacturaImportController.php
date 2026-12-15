@@ -101,6 +101,8 @@ class EFacturaImportController extends Controller
                 'suggestions' => SupplierProductMatcher::suggestForLines($tenantId, $parsed['supplier']['cui'], $parsed['lines']),
             ],
             'projects' => $this->projectOptions($request),
+            'allocationKeys' => \App\Models\AllocationKey::query()->where('tenant_id', $tenantId)->with('group:id,name')->orderBy('name')->get()
+                ->map(fn ($key) => ['id' => $key->id, 'name' => $key->name, 'group' => $key->group?->name])->values(),
             'materials' => Material::query()
                 ->where('tenant_id', $tenantId)
                 ->where('active', true)
@@ -121,12 +123,24 @@ class EFacturaImportController extends Controller
 
         $data = $request->validate([
             'token' => ['required', 'string', 'regex:/^[0-9a-f\-]{36}\.(xml|zip)$/'],
-            'project_id' => ['required', 'integer', Rule::exists('projects', 'id')->where('tenant_id', $tenantId)],
+            // A shared cost (design, permit) is split between halls with a key instead.
+            'allocation_key_id' => ['nullable', 'integer', Rule::exists('allocation_keys', 'id')->where('tenant_id', $tenantId)],
+            'project_id' => ['required_without:allocation_key_id', 'nullable', 'integer', Rule::exists('projects', 'id')->where('tenant_id', $tenantId)],
             'phase_id' => ['nullable', 'integer', Rule::exists('project_phases', 'id')->where('project_id', $request->integer('project_id'))],
             'payment_status' => ['required', Rule::in(array_keys(MaterialInvoice::$paymentStatusLabels))],
             'line_materials' => ['nullable', 'array'],
             'line_materials.*' => ['nullable', 'integer', Rule::exists('materials', 'id')->where('tenant_id', $tenantId)],
         ]);
+
+        $key = ! empty($data['allocation_key_id']) ? \App\Models\AllocationKey::query()->findOrFail($data['allocation_key_id']) : null;
+        if ($key) {
+            // The invoice is filed on the key's first hall; its cost is split right after.
+            $data['project_id'] = array_key_first($key->shares());
+            $data['phase_id'] = null;
+            if (! $data['project_id']) {
+                return back()->with('error', 'Cheia aleasa nu are centre de cost.');
+            }
+        }
 
         $project = Project::query()->findOrFail($data['project_id']);
         $this->authorize('update', $project);
@@ -149,6 +163,10 @@ class EFacturaImportController extends Controller
         }
 
         $request->session()->forget('efactura_upload_names.' . $data['token']);
+
+        if ($key) {
+            \App\Support\CostAllocator::apply($invoice, $key, $request->user()->id);
+        }
 
         // Downloaded from SPV: mark the message in Facturi din SPV.
         EFacturaInboxMessage::query()

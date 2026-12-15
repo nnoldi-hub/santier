@@ -69,6 +69,11 @@ class CostTrackingController extends Controller
             'entriesLimit' => CostControlCenter::ENTRIES_LIMIT,
             'categoryLabels' => \App\Models\ProjectBudgetLine::$categoryLabels,
             'atRiskTolerancePts' => ProjectCostCalculator::AT_RISK_TOLERANCE_PTS,
+            // Keys of the site this project belongs to, for splitting its costs.
+            'allocationKeys' => $project->project_group_id
+                ? \App\Models\AllocationKey::query()->where('project_group_id', $project->project_group_id)->orderBy('name')->get(['id', 'name'])
+                : [],
+            'group' => $project->project_group_id ? \App\Models\ProjectGroup::query()->find($project->project_group_id, ['id', 'name']) : null,
         ]);
     }
 

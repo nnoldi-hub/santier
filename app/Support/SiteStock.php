@@ -61,7 +61,9 @@ class SiteStock
             && $invoice->payment_status !== 'cancelled'
             && $invoice->project_id
             && $line->material_id
-            && (float) $line->quantity != 0.0;
+            && (float) $line->quantity != 0.0
+            // A cost shared between halls is not stock of any one of them.
+            && CostAllocator::for($invoice) === null;
 
         if (! $eligible) {
             self::receiptsFor([$line->id])->delete();

@@ -288,15 +288,27 @@ class ProjectCostCalculator
             ->groupBy('category')
             ->pluck('total', 'category');
 
-        $materials = (float) ($totals[CostEntry::CATEGORY_MATERIALS] ?? 0);
-        $subcontractors = (float) ($totals[CostEntry::CATEGORY_SUBCONTRACTORS] ?? 0);
-        $labor = (float) ($totals[CostEntry::CATEGORY_LABOR] ?? 0);
+        return self::costArray(
+            (float) ($totals[CostEntry::CATEGORY_MATERIALS] ?? 0),
+            (float) ($totals[CostEntry::CATEGORY_SUBCONTRACTORS] ?? 0),
+            (float) ($totals[CostEntry::CATEGORY_LABOR] ?? 0),
+            (float) ($totals[CostEntry::CATEGORY_EQUIPMENT] ?? 0),
+            (float) ($totals[CostEntry::CATEGORY_OTHER] ?? 0),
+        );
+    }
 
+    /**
+     * @return array{materials: float, subcontractors: float, labor: float, equipment: float, other: float, total: float}
+     */
+    private static function costArray(float $materials, float $subcontractors, float $labor, float $equipment, float $other): array
+    {
         return [
             'materials' => round($materials, 2),
             'subcontractors' => round($subcontractors, 2),
             'labor' => round($labor, 2),
-            'total' => round($materials + $subcontractors + $labor, 2),
+            'equipment' => round($equipment, 2),
+            'other' => round($other, 2),
+            'total' => round($materials + $subcontractors + $labor + $equipment + $other, 2),
         ];
     }
 
@@ -308,16 +320,51 @@ class ProjectCostCalculator
      */
     public static function actualCostsFromSources(Project $project, ?int $phaseId = null): array
     {
-        $materials = self::actualMaterialsCost($project, $phaseId);
-        $subcontractors = self::actualDocumentsCost($project, $phaseId);
-        $labor = self::actualLaborCost($project, $phaseId);
-
-        return [
-            'materials' => round($materials, 2),
-            'subcontractors' => round($subcontractors, 2),
-            'labor' => round($labor, 2),
-            'total' => round($materials + $subcontractors + $labor, 2),
+        $byCategory = [
+            CostEntry::CATEGORY_MATERIALS => self::actualMaterialsCost($project, $phaseId),
+            CostEntry::CATEGORY_SUBCONTRACTORS => self::actualDocumentsCost($project, $phaseId),
+            CostEntry::CATEGORY_LABOR => self::actualLaborCost($project, $phaseId),
+            CostEntry::CATEGORY_EQUIPMENT => 0.0,
+            CostEntry::CATEGORY_OTHER => 0.0,
         ];
+
+        // Expenses on this project (not split).
+        $allocatedExpenses = \App\Support\CostAllocator::allocatedSourceIds((int) $project->tenant_id, \App\Models\Expense::class);
+        \App\Models\Expense::query()
+            ->where('tenant_id', $project->tenant_id)
+            ->where('project_id', $project->id)
+            ->when($phaseId !== null, fn ($query) => $query->where('phase_id', $phaseId))
+            ->whereNotIn('id', $allocatedExpenses)
+            ->get(['category', 'amount_net'])
+            ->each(function ($expense) use (&$byCategory) {
+                $category = $expense->category ?: CostEntry::CATEGORY_OTHER;
+                $byCategory[$category] = ($byCategory[$category] ?? 0) + (float) $expense->amount_net;
+            });
+
+        // Shares of costs split between projects (they carry no phase).
+        if ($phaseId === null) {
+            $shares = [
+                \App\Support\CostAllocator::allocatedToProject($project, MaterialInvoice::class, fn (MaterialInvoice $invoice) => ($invoice->trashed() || $invoice->payment_status === 'cancelled' || ! $invoice->project_id)
+                    ? null : [self::materialInvoiceNetAmount($invoice), CostEntry::CATEGORY_MATERIALS]),
+                \App\Support\CostAllocator::allocatedToProject($project, Document::class, fn (Document $document) => ($document->trashed() || ! in_array($document->type, self::COST_DOCUMENT_TYPES, true) || $document->payment_status === 'cancelled' || ! $document->project_id)
+                    ? null : [self::documentNetAmount($document), CostEntry::CATEGORY_SUBCONTRACTORS]),
+                \App\Support\CostAllocator::allocatedToProject($project, \App\Models\Expense::class, fn ($expense) => [(float) $expense->amount_net, $expense->category ?: CostEntry::CATEGORY_OTHER]),
+            ];
+
+            foreach ($shares as $share) {
+                foreach ($share as $category => $amount) {
+                    $byCategory[$category] = ($byCategory[$category] ?? 0) + $amount;
+                }
+            }
+        }
+
+        return self::costArray(
+            $byCategory[CostEntry::CATEGORY_MATERIALS],
+            $byCategory[CostEntry::CATEGORY_SUBCONTRACTORS],
+            $byCategory[CostEntry::CATEGORY_LABOR],
+            $byCategory[CostEntry::CATEGORY_EQUIPMENT],
+            $byCategory[CostEntry::CATEGORY_OTHER],
+        );
     }
 
     public static function actualMaterialsCost(Project $project, ?int $phaseId = null): float
@@ -326,6 +373,7 @@ class ProjectCostCalculator
             ->where('tenant_id', $project->tenant_id)
             ->where('project_id', $project->id)
             ->when($phaseId !== null, fn ($query) => $query->where('phase_id', $phaseId))
+            ->whereNotIn('id', \App\Support\CostAllocator::allocatedSourceIds((int) $project->tenant_id, MaterialInvoice::class))
             ->where(function ($query) {
                 $query->whereNull('payment_status')->orWhere('payment_status', '!=', 'cancelled');
             })
@@ -346,6 +394,7 @@ class ProjectCostCalculator
             ->where('tenant_id', $project->tenant_id)
             ->where('project_id', $project->id)
             ->whereIn('type', self::COST_DOCUMENT_TYPES)
+            ->whereNotIn('id', \App\Support\CostAllocator::allocatedSourceIds((int) $project->tenant_id, Document::class))
             ->when($phaseId !== null, fn ($query) => $query->where('stage_id', $phaseId))
             ->where(function ($query) {
                 $query->whereNull('payment_status')->orWhere('payment_status', '!=', 'cancelled');

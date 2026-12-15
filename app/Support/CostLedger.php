@@ -4,12 +4,14 @@ namespace App\Support;
 
 use App\Models\CostEntry;
 use App\Models\Document;
+use App\Models\Expense;
 use App\Models\MaterialInvoice;
 use App\Models\Scopes\TenantScope;
 use App\Models\SiteStaffPlan;
 use App\Models\SiteStaffTimeEntry;
 use App\Models\SiteStockMovement;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Keeps the cost ledger (cost_entries) in step with the records that carry
@@ -34,6 +36,7 @@ class CostLedger
             $source instanceof SiteStaffTimeEntry => self::syncTimeEntry($source),
             $source instanceof SiteStaffPlan => self::syncStaffPlan($source),
             $source instanceof SiteStockMovement => self::syncStockMovement($source),
+            $source instanceof Expense => self::syncExpense($source),
             default => null,
         };
     }
@@ -79,6 +82,28 @@ class CostLedger
             'incurred_on' => $movement->moved_on,
             'contractor_id' => null,
             'description' => ($out ? 'Transfer material catre alt santier' : 'Transfer material de la alt santier'),
+        ]);
+    }
+
+    public static function syncExpense(Expense $expense): void
+    {
+        $allocated = CostAllocator::for($expense) !== null;
+
+        if (! $expense->project_id && ! $allocated) {
+            self::remove($expense);
+
+            return;
+        }
+
+        self::write($expense, [
+            'project_id' => $expense->project_id,
+            'phase_id' => $expense->phase_id,
+            'category' => $expense->category ?: CostEntry::CATEGORY_OTHER,
+            'amount_net' => (float) $expense->amount_net,
+            'vat_amount' => $expense->amount_vat !== null ? (float) $expense->amount_vat : null,
+            'incurred_on' => $expense->incurred_on,
+            'contractor_id' => null,
+            'description' => $expense->description,
         ]);
     }
 
@@ -186,6 +211,7 @@ class CostLedger
             Document::class => fn () => Document::withoutGlobalScope(TenantScope::class)->withTrashed()->whereIn('type', ProjectCostCalculator::COST_DOCUMENT_TYPES),
             SiteStaffTimeEntry::class => fn () => SiteStaffTimeEntry::withoutGlobalScope(TenantScope::class),
             SiteStockMovement::class => fn () => SiteStockMovement::withoutGlobalScope(TenantScope::class)->whereIn('type', SiteStockMovement::TRANSFER_TYPES),
+            Expense::class => fn () => Expense::withoutGlobalScope(TenantScope::class),
         ];
 
         foreach ($sources as $class => $queryFactory) {
@@ -220,11 +246,49 @@ class CostLedger
         return ['written' => $written, 'removed' => $removed];
     }
 
+    /**
+     * One row for a cost on one project; one row per share for a cost split
+     * between projects (split_no 1..n), all on no phase.
+     */
     private static function write(Model $source, array $attributes): void
     {
-        CostEntry::withoutGlobalScope(TenantScope::class)->updateOrCreate(
-            ['source_type' => $source->getMorphClass(), 'source_id' => $source->getKey()],
-            array_merge($attributes, ['tenant_id' => $source->getAttribute('tenant_id')])
-        );
+        $base = ['source_type' => $source->getMorphClass(), 'source_id' => $source->getKey()];
+        $tenant = ['tenant_id' => $source->getAttribute('tenant_id')];
+        $allocation = CostAllocator::typeOf($source) !== null ? CostAllocator::for($source) : null;
+
+        if ($allocation === null || $allocation->lines->isEmpty()) {
+            if (empty($attributes['project_id'])) {
+                self::remove($source);
+
+                return;
+            }
+
+            CostEntry::withoutGlobalScope(TenantScope::class)->updateOrCreate(
+                $base + ['split_no' => 0],
+                array_merge($attributes, $tenant)
+            );
+            CostEntry::withoutGlobalScope(TenantScope::class)->where($base)->where('split_no', '>', 0)->delete();
+
+            return;
+        }
+
+        $shares = CostAllocator::split($allocation, (float) $attributes['amount_net'], isset($attributes['vat_amount']) ? (float) $attributes['vat_amount'] : null);
+
+        DB::transaction(function () use ($base, $tenant, $attributes, $shares, $allocation) {
+            CostEntry::withoutGlobalScope(TenantScope::class)->where($base)->delete();
+
+            foreach ($shares as $index => $share) {
+                $percent = rtrim(rtrim(number_format($share['share'] * 100, 2, ',', ''), '0'), ',');
+
+                CostEntry::withoutGlobalScope(TenantScope::class)->create(array_merge($attributes, $tenant, $base, [
+                    'split_no' => $index + 1,
+                    'project_id' => $share['project_id'],
+                    'phase_id' => null,
+                    'amount_net' => $share['amount'],
+                    'vat_amount' => $share['vat'],
+                    'description' => mb_substr(trim(($attributes['description'] ?? 'Cost') . ' · cota ' . $percent . '% (' . $allocation->key_name . ')'), 0, 255),
+                ]));
+            }
+        });
     }
 }

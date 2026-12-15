@@ -18,6 +18,8 @@ class CostEntry extends Model
     public const CATEGORY_MATERIALS = 'materials';
     public const CATEGORY_SUBCONTRACTORS = 'subcontractors';
     public const CATEGORY_LABOR = 'labor';
+    public const CATEGORY_EQUIPMENT = 'equipment';
+    public const CATEGORY_OTHER = 'other';
 
     protected $fillable = [
         'tenant_id',
@@ -26,6 +28,7 @@ class CostEntry extends Model
         'category',
         'source_type',
         'source_id',
+        'split_no',
         'amount_net',
         'vat_amount',
         'incurred_on',

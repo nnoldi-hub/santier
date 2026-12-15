@@ -21,6 +21,11 @@ class CostSourceObserver
     public function deleted(Model $model): void
     {
         CostLedger::remove($model);
+
+        // Gone for good (no soft delete): its split goes too.
+        if (! method_exists($model, 'trashed')) {
+            $this->forgetAllocation($model);
+        }
     }
 
     public function restored(Model $model): void
@@ -31,5 +36,14 @@ class CostSourceObserver
     public function forceDeleted(Model $model): void
     {
         CostLedger::remove($model);
+        $this->forgetAllocation($model);
+    }
+
+    private function forgetAllocation(Model $model): void
+    {
+        \App\Models\CostAllocation::withoutGlobalScope(\App\Models\Scopes\TenantScope::class)
+            ->where('source_type', $model->getMorphClass())
+            ->where('source_id', $model->getKey())
+            ->delete();
     }
 }

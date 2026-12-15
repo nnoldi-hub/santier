@@ -73,8 +73,16 @@
 
                 <div class="bg-white border border-gray-200 rounded-xl p-5">
                     <h3 class="font-semibold text-sm text-gray-800 mb-3">3. Pe ce proiect intra costul</h3>
+                    <div v-if="allocationKeys.length" class="mb-3 flex flex-wrap items-center gap-3 text-sm">
+                        <label class="flex items-center gap-2"><input v-model="shared" type="checkbox" /> Cheltuiala comuna: o impart pe centre de cost</label>
+                        <select v-if="shared" v-model="importForm.allocation_key_id" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                            <option value="">Alege cheia</option>
+                            <option v-for="key in allocationKeys" :key="key.id" :value="key.id">{{ key.group }}: {{ key.name }}</option>
+                        </select>
+                        <span v-if="shared" class="text-xs text-gray-500">Liniile nu intra pe stocul vreunei hale.</span>
+                    </div>
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        <div>
+                        <div v-if="!shared">
                             <label class="block text-xs text-gray-600 mb-1">Proiect *</label>
                             <select v-model="importForm.project_id" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" @change="importForm.phase_id = ''">
                                 <option value="">Alege proiectul</option>
@@ -82,7 +90,7 @@
                             </select>
                             <p v-if="importForm.errors.project_id" class="text-xs text-red-600 mt-1">{{ importForm.errors.project_id }}</p>
                         </div>
-                        <div>
+                        <div v-if="!shared">
                             <label class="block text-xs text-gray-600 mb-1">Etapa</label>
                             <select v-model="importForm.phase_id" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" :disabled="!selectedProject">
                                 <option value="">Fara etapa</option>
@@ -139,7 +147,7 @@
                 </div>
 
                 <div class="flex items-center gap-3">
-                    <button type="submit" :disabled="importForm.processing || !importForm.project_id" class="rounded-lg bg-orange-500 px-5 py-2 text-white text-sm font-medium hover:bg-orange-600 disabled:opacity-50">
+                    <button type="submit" :disabled="importForm.processing || (shared ? !importForm.allocation_key_id : !importForm.project_id)" class="rounded-lg bg-orange-500 px-5 py-2 text-white text-sm font-medium hover:bg-orange-600 disabled:opacity-50">
                         {{ importForm.processing ? 'Se importa...' : 'Importa factura' }}
                     </button>
                     <span class="text-xs text-gray-500">Costul intra imediat in Cost Control Center si in bugetul pe etape.</span>
@@ -150,13 +158,14 @@
 </template>
 
 <script setup>
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Link, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 
 const props = defineProps({
     preview: { type: Object, default: null },
     projects: { type: Array, default: () => [] },
+    allocationKeys: { type: Array, default: () => [] },
     materials: { type: Array, default: () => [] },
     paymentStatusOptions: { type: Array, default: () => [] },
 });
@@ -171,8 +180,11 @@ function upload() {
     uploadForm.post(route('material-invoices.import.upload'), { forceFormData: true, preserveState: false });
 }
 
+const shared = ref(false);
+
 const importForm = useForm({
     token: '',
+    allocation_key_id: '',
     project_id: '',
     phase_id: '',
     payment_status: 'unpaid',
@@ -207,7 +219,12 @@ function suggestionFor(line) {
 
 function importInvoice() {
     importForm
-        .transform((data) => ({ ...data, token: props.preview?.token || data.token }))
+        .transform((data) => ({
+            ...data,
+            token: props.preview?.token || data.token,
+            allocation_key_id: shared.value ? data.allocation_key_id : '',
+            project_id: shared.value ? '' : data.project_id,
+        }))
         .post(route('material-invoices.import.store'), { preserveScroll: true });
 }
 
