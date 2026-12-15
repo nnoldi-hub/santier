@@ -14,6 +14,7 @@
                 >
                     {{ budget ? 'Regenereaza din oferta acceptata' : 'Genereaza din oferta acceptata' }}
                 </button>
+                <Link v-if="canEdit" :href="route('projects.budget.import.show', project.id)" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Importa din Excel</Link>
                 <Link :href="route('cost-tracking.show', project.id)" class="text-sm text-gray-500 hover:text-gray-700">Cost Control Center</Link>
             </div>
         </div>

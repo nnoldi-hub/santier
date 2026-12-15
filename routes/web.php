@@ -536,6 +536,10 @@ Route::middleware('auth')->group(function () {
             ->middlewareFor(['edit', 'update'], 'permission:projects.edit')
             ->middlewareFor(['destroy'], 'permission:projects.delete');
         Route::get('projects/{project}/buget', [\App\Http\Controllers\ProjectBudgetController::class, 'show'])->name('projects.budget.show');
+        Route::get('projects/{project}/buget/import', [\App\Http\Controllers\BudgetImportController::class, 'show'])->name('projects.budget.import.show');
+        Route::get('projects/{project}/buget/import/sablon', [\App\Http\Controllers\BudgetImportController::class, 'template'])->name('projects.budget.import.template');
+        Route::post('projects/{project}/buget/import', [\App\Http\Controllers\BudgetImportController::class, 'upload'])->name('projects.budget.import.upload');
+        Route::post('projects/{project}/buget/import/confirma', [\App\Http\Controllers\BudgetImportController::class, 'store'])->name('projects.budget.import.store');
         Route::post('projects/{project}/buget/din-oferta', [\App\Http\Controllers\ProjectBudgetController::class, 'generateFromQuote'])->name('projects.budget.generate');
         Route::post('projects/{project}/buget/linii', [\App\Http\Controllers\ProjectBudgetController::class, 'storeLine'])->name('projects.budget.lines.store');
         Route::patch('projects/{project}/buget/linii/{line}', [\App\Http\Controllers\ProjectBudgetController::class, 'updateLine'])->name('projects.budget.lines.update');
@@ -575,6 +579,9 @@ Route::middleware('auth')->group(function () {
         Route::get('documente-subcontractori', [ContractorController::class, 'subcontractors'])->name('documente-subcontractori.index');
         Route::get('cost-tracking', [CostTrackingController::class, 'index'])->name('cost-tracking.index');
         Route::get('cost-tracking/{project}', [CostTrackingController::class, 'show'])->name('cost-tracking.show');
+        Route::get('santier-azi', [\App\Http\Controllers\SiteTodayController::class, 'index'])->name('site-today.index');
+        Route::get('projects/{project}/azi', [\App\Http\Controllers\SiteTodayController::class, 'show'])->name('site-today.show');
+        Route::post('projects/{project}/azi/pontaj', [\App\Http\Controllers\SiteTodayController::class, 'storeTimesheet'])->name('site-today.timesheet');
         Route::get('projects/{project}/stoc', [\App\Http\Controllers\SiteStockController::class, 'show'])->name('projects.stock.show');
         Route::post('projects/{project}/stoc/consum', [\App\Http\Controllers\SiteStockController::class, 'consume'])->name('projects.stock.consume');
         Route::post('projects/{project}/stoc/miscare', [\App\Http\Controllers\SiteStockController::class, 'move'])->name('projects.stock.move');
@@ -611,6 +618,11 @@ Route::middleware('auth')->group(function () {
             ->name('quotes.unapprove-internally');
         Route::post('quotes/{quote}/convert', [QuoteController::class, 'convertToProject'])->middleware('permission:quotes.edit|projects.create')->name('quotes.convert');
         Route::post('quotes/{quote}/template', [QuoteController::class, 'saveAsTemplate'])->middleware('permission:quotes.create|quotes.edit')->name('quotes.template.store');
+        Route::get('material-invoices/export-contabil', [\App\Http\Controllers\AccountantExportController::class, 'download'])->name('material-invoices.accountant-export');
+        Route::get('start', [\App\Http\Controllers\CostStartController::class, 'index'])->name('start.index');
+        Route::post('start/incarca', [\App\Http\Controllers\CostStartController::class, 'upload'])->name('start.upload');
+        Route::post('start/santiere', [\App\Http\Controllers\CostStartController::class, 'projects'])->name('start.projects');
+        Route::post('start/aloca', [\App\Http\Controllers\CostStartController::class, 'allocate'])->name('start.allocate');
         Route::get('material-invoices/spv', [\App\Http\Controllers\EFacturaInboxController::class, 'index'])->name('material-invoices.inbox');
         Route::post('material-invoices/spv/sincronizeaza', [\App\Http\Controllers\EFacturaInboxController::class, 'sync'])->name('material-invoices.inbox.sync');
         Route::post('material-invoices/spv/{message}/importa', [\App\Http\Controllers\EFacturaInboxController::class, 'import'])->name('material-invoices.inbox.import');

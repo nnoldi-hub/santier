@@ -127,6 +127,11 @@ class OnboardingController extends Controller
 
         AnalyticsTracker::track($request, 'onboarding_completed', [], oncePerUser: true);
 
+        // First stop: the invoices, so the first screen shows the firm's own costs.
+        if ($request->user()->can('create', \App\Models\MaterialInvoice::class)) {
+            return redirect()->route('start.index')->with('success', 'Contul este gata. Acum pune facturile furnizorilor pe santiere.');
+        }
+
         return redirect()->route('dashboard')->with('success', 'Onboarding finalizat cu succes!');
     }
 }

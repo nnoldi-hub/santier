@@ -24,7 +24,11 @@
             <div class="bg-white border border-gray-200 rounded-xl p-4">
                 <div class="text-xs uppercase tracking-wider text-gray-400">Buget de cost</div>
                 <div class="text-lg font-semibold text-gray-800">{{ money(summary.budget) }}</div>
-                <div class="text-xs text-gray-500">{{ summary.budget !== null ? summary.budget_source_label : 'fara buget' }}</div>
+                <div class="text-xs text-gray-500">
+                    <template v-if="summary.budget !== null">{{ summary.budget_source_label }}</template>
+                    <Link v-else-if="canEdit" :href="route('projects.budget.import.show', project.id)" class="text-sky-700 hover:underline">importa din Excel</Link>
+                    <template v-else>fara buget</template>
+                </div>
             </div>
             <div class="bg-white border border-gray-200 rounded-xl p-4">
                 <div class="text-xs uppercase tracking-wider text-gray-400">Cost real</div>

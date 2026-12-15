@@ -1,11 +1,15 @@
 <template>
     <AppLayout title="Facturi materiale">
-        <div class="flex items-center justify-between mb-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
             <div>
                 <h2 class="text-xl font-semibold text-gray-800">Facturi materiale</h2>
                 <p class="text-sm text-gray-500 mt-1">{{ pluralize(invoices.total, 'factura inregistrata', 'facturi inregistrate') }}</p>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+                <form class="flex items-center gap-1.5" @submit.prevent="downloadForAccountant">
+                    <input v-model="accountantMonth" type="month" class="border border-gray-300 rounded-lg px-2 py-1.5 text-sm" title="Luna exportata" />
+                    <button type="submit" class="border border-gray-300 text-gray-700 bg-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition">Export pentru contabil</button>
+                </form>
                 <Link :href="route('material-invoices.inbox')" class="border border-orange-300 text-orange-700 bg-orange-50 px-4 py-2 rounded-lg text-sm font-medium hover:bg-orange-100 transition">
                     Facturi din SPV
                 </Link>
@@ -133,7 +137,7 @@
 </template>
 
 <script setup>
-import { computed, reactive } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import EmptyState from '@/Components/EmptyState.vue';
@@ -308,4 +312,12 @@ function statusClass(status) {
 function formatCurrency(value) {
     return new Intl.NumberFormat('ro-RO', { style: 'currency', currency: 'RON', maximumFractionDigits: 2 }).format(value || 0);
 }
+
+const previousMonth = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
+const accountantMonth = ref(previousMonth.getFullYear() + '-' + String(previousMonth.getMonth() + 1).padStart(2, '0'));
+
+function downloadForAccountant() {
+    window.location.href = route('material-invoices.accountant-export', { luna: accountantMonth.value });
+}
+
 </script>

@@ -28,6 +28,7 @@
                     :icon="Squares2X2Icon"
                     :label="isPlatformAdmin ? 'Dashboard Global' : 'Dashboard'"
                 />
+                <NavItem v-if="!isPlatformAdmin" :href="routeOrFallback('site-today.index')" :disabled="routeMissing('site-today.index')" :icon="MapPinIcon" label="Pe santier azi" />
                 <NavItem :href="routeOrFallback('help.index')" :disabled="routeMissing('help.index')" :icon="QuestionMarkCircleIcon" label="Ajutor" />
 
                 <div v-if="isPlatformAdmin" class="pt-3">
@@ -390,6 +391,7 @@ import {
     UsersIcon,
     ViewColumnsIcon,
     WrenchScrewdriverIcon,
+    MapPinIcon,
 } from '@heroicons/vue/24/outline';
 
 defineProps({

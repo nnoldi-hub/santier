@@ -3,6 +3,7 @@
         <div class="flex items-center justify-between mb-6">
             <div>
                 <h2 class="text-xl font-semibold text-gray-800">Cost Control Center</h2>
+                <Link :href="route('start.index')" class="ml-3 text-sm font-normal text-sky-700 hover:underline">Start rapid din facturi</Link>
                 <p class="text-sm text-gray-500 mt-1">Buget, oferta acceptata si cost real pentru fiecare proiect. Apasa pe un proiect ca sa vezi etapele si costurile din spatele cifrelor. Toate sumele sunt fara TVA.</p>
             </div>
             <Link :href="route('exports.index')" class="text-sm text-gray-500 hover:text-gray-700">Vezi exporturi</Link>

@@ -29,6 +29,9 @@ class AnafConnectionController extends Controller
             return $this->toInbox()->with('error', 'Integrarea ANAF nu este configurata pe server (ANAF_CLIENT_ID / ANAF_CLIENT_SECRET in .env).');
         }
 
+        // Back to the page the user started from (Start rapid or Facturi din SPV).
+        $request->session()->put('anaf_return_to', $request->query('inapoi') === 'start' ? 'start.index' : 'material-invoices.inbox');
+
         $state = Str::random(40);
         $request->session()->put(self::STATE_KEY, [
             'state' => $state,
@@ -98,7 +101,9 @@ class AnafConnectionController extends Controller
 
     private function toInbox(): RedirectResponse
     {
-        return redirect()->route('material-invoices.inbox');
+        $route = session('anaf_return_to') === 'start.index' ? 'start.index' : 'material-invoices.inbox';
+
+        return redirect()->route($route);
     }
 
     private function authorizeManagement(User $user): void

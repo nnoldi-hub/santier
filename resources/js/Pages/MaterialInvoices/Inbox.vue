@@ -3,6 +3,7 @@
         <div class="flex items-center gap-3 mb-6">
             <Link :href="route('material-invoices.index')" class="text-sm text-gray-500 hover:text-gray-700">&larr; Facturi materiale</Link>
             <h2 class="text-xl font-semibold text-gray-800">Facturi din SPV</h2>
+            <Link :href="route('start.index')" class="text-sm text-sky-700 hover:underline">Pune mai multe facturi pe santiere deodata</Link>
         </div>
 
         <section class="rounded-2xl border border-gray-200 bg-white p-5 mb-4">

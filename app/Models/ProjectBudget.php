@@ -18,10 +18,12 @@ class ProjectBudget extends Model
 
     public const SOURCE_ACCEPTED_QUOTE = 'accepted_quote';
     public const SOURCE_MANUAL = 'manual';
+    public const SOURCE_SPREADSHEET = 'spreadsheet';
 
     public static array $sourceLabels = [
         self::SOURCE_ACCEPTED_QUOTE => 'Oferta acceptata',
         self::SOURCE_MANUAL => 'Introdus manual',
+        self::SOURCE_SPREADSHEET => 'Importat din Excel',
     ];
 
     protected $fillable = [

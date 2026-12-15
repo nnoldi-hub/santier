@@ -133,8 +133,17 @@ class EFacturaInboxSync
         $path = 'efactura/' . $tenantId . '/' . $token;
         Storage::disk(self::DISK)->put($path, $zip);
 
+        self::readInto($message, $path, $tenantId);
+    }
+
+    /**
+     * Reads a stored invoice file (XML or SPV ZIP) into the message summary:
+     * new, already imported (duplicate) or error.
+     */
+    public static function readInto(EFacturaInboxMessage $message, string $path, int $tenantId): void
+    {
         try {
-            $parsed = UblInvoiceParser::parseFile(Storage::disk(self::DISK)->path($path), $token);
+            $parsed = UblInvoiceParser::parseFile(Storage::disk(self::DISK)->path($path), basename($path));
         } catch (EFacturaParseException $exception) {
             $message->forceFill([
                 'status' => EFacturaInboxMessage::STATUS_ERROR,
@@ -149,6 +158,7 @@ class EFacturaInboxSync
 
         $message->forceFill([
             'file_path' => $path,
+            'cui' => $message->cui ?: (UblInvoiceParser::normalizeCui($parsed['customer']['cui'] ?? '') ?: '-'),
             'supplier_cui' => $parsed['supplier']['cui'] ?? $message->supplier_cui,
             'supplier_name' => $parsed['supplier']['name'] ?? null,
             'invoice_no' => $parsed['invoice_no'] ?? null,
