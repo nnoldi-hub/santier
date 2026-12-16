@@ -72,6 +72,11 @@ class CostAllocator
 
         self::resync($source);
 
+        // A builder's split invoice counts against its contract.
+        if (in_array($source::class, ContractorOffers::SOURCES, true) && ! $source->contractor_offer_id) {
+            ContractorOffers::autoLink($source);
+        }
+
         return $allocation->load('lines');
     }
 
@@ -111,7 +116,11 @@ class CostAllocator
     public static function phaseIds(CostAllocation $allocation): array
     {
         $projectIds = $allocation->lines->pluck('project_id')->map(fn ($id) => (int) $id)->all();
-        $phases = $allocation->phase_kind === ProjectPhase::KIND_DOCUMENTATION ? ProjectPhase::documentationPhaseIds($projectIds) : [];
+        $phases = match (true) {
+            $allocation->phase_kind === ProjectPhase::KIND_DOCUMENTATION => ProjectPhase::documentationPhaseIds($projectIds),
+            str_starts_with((string) $allocation->phase_kind, ContractorOffers::KIND_PREFIX) => ContractorOffers::phaseIdsForKind($allocation->phase_kind, $projectIds),
+            default => [],
+        };
 
         return collect($projectIds)->mapWithKeys(fn (int $id) => [$id => $phases[$id] ?? null])->all();
     }

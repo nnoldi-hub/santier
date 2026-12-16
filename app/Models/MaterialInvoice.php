@@ -50,6 +50,7 @@ class MaterialInvoice extends Model
 
     protected $fillable = [
         'tenant_id',
+        'contractor_offer_id',
         'project_id',
         'phase_id',
         'material_id',

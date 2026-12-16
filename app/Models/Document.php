@@ -44,6 +44,7 @@ class Document extends Model
 
     protected $fillable = [
         'tenant_id',
+        'contractor_offer_id',
         'contractor_id',
         'project_id',
         'stage_id',

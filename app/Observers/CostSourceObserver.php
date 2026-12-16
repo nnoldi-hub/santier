@@ -15,6 +15,11 @@ class CostSourceObserver
     public function saved(Model $model): void
     {
         CostLedger::sync($model);
+
+        // A builder's invoice counts against its contract.
+        if (in_array($model::class, \App\Support\ContractorOffers::SOURCES, true) && ! $model->contractor_offer_id) {
+            \App\Support\ContractorOffers::autoLink($model);
+        }
     }
 
     /** Soft delete or hard delete: the record no longer counts as a cost. */

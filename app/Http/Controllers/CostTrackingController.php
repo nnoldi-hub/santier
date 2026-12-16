@@ -69,6 +69,7 @@ class CostTrackingController extends Controller
             ],
             'permits' => $this->permits($project),
             'euro' => \App\Support\EuroCost::forProject($project),
+            'contracts' => \App\Support\ContractorOffers::forProject($project),
             'phaseOptions' => $project->phases()->reorder()->orderBy('order')->orderBy('id')->get(['id', 'name'])->map(fn ($phase) => ['id' => $phase->id, 'name' => $phase->name])->values(),
             'canEdit' => $request->user()->can('update', $project),
             'entriesLimit' => CostControlCenter::ENTRIES_LIMIT,

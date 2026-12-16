@@ -14,7 +14,7 @@ class ProjectGroup extends Model
 {
     use BelongsToTenant;
 
-    protected $fillable = ['tenant_id', 'name', 'notes'];
+    protected $fillable = ['tenant_id', 'name', 'notes', 'benchmark_eur_sqm'];
 
     public function projects(): HasMany
     {

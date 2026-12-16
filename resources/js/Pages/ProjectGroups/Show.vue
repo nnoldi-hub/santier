@@ -7,6 +7,7 @@
                 <p class="text-sm text-gray-500">{{ projects.length }} centre de cost · sume fara TVA</p>
             </div>
             <div class="flex flex-wrap gap-2">
+                <Link :href="route('contractor-offers.group', group.id)" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Oferte constructori</Link>
                 <Link :href="route('permits.group', group.id)" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Acte si autorizare</Link>
                 <Link :href="route('expenses.index')" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Cheltuieli comune</Link>
             </div>
@@ -340,6 +341,8 @@ function badgeClass(status) {
     if (status === 'at_risk') return 'bg-amber-50 text-amber-700';
     if (status === 'missing_costs') return 'bg-sky-50 text-sky-700';
     if (status === 'on_track') return 'bg-emerald-50 text-emerald-700';
+    if (status === 'benchmark') return 'bg-sky-50 text-sky-700';
+    if (status === 'benchmark_over') return 'bg-red-50 text-red-700';
     return 'bg-gray-100 text-gray-600';
 }
 </script>

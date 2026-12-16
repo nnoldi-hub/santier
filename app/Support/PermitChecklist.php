@@ -329,47 +329,7 @@ class PermitChecklist
                 self::ensurePhase($project);
                 $phaseId = self::phaseId($project);
 
-                $active = ProjectBudget::query()->where('project_id', $project->id)->where('is_active', true)->latest('version')->first();
-                $lines = $active
-                    ? $active->lines()->get()->reject(fn (ProjectBudgetLine $line) => $line->description === self::BUDGET_LINE_DESCRIPTION)
-                    : collect();
-
-                ProjectBudget::query()->where('project_id', $project->id)->where('is_active', true)->update(['is_active' => false]);
-
-                $budget = ProjectBudget::create([
-                    'tenant_id' => $project->tenant_id,
-                    'project_id' => $project->id,
-                    'version' => (int) ProjectBudget::query()->where('project_id', $project->id)->max('version') + 1,
-                    'source' => $active?->source ?? ProjectBudget::SOURCE_MANUAL,
-                    'quote_id' => $active?->quote_id,
-                    'is_active' => true,
-                    'notes' => 'Adaugat bugetul etapei Documentatie si autorizare.',
-                    'created_by' => $userId,
-                ]);
-
-                foreach ($lines as $line) {
-                    ProjectBudgetLine::create([
-                        'tenant_id' => $project->tenant_id,
-                        'project_budget_id' => $budget->id,
-                        'phase_id' => $line->phase_id,
-                        'stage_name' => $line->stage_name,
-                        'category' => $line->category,
-                        'description' => $line->description,
-                        'amount' => $line->amount,
-                    ]);
-                }
-
-                if ($amount > 0) {
-                    ProjectBudgetLine::create([
-                        'tenant_id' => $project->tenant_id,
-                        'project_budget_id' => $budget->id,
-                        'phase_id' => $phaseId,
-                        'stage_name' => ProjectPhase::DOCUMENTATION_NAME,
-                        'category' => CostEntry::CATEGORY_OTHER,
-                        'description' => self::BUDGET_LINE_DESCRIPTION,
-                        'amount' => round($amount, 2),
-                    ]);
-                }
+                BudgetLines::put($project, self::BUDGET_LINE_DESCRIPTION, $phaseId, ProjectPhase::DOCUMENTATION_NAME, CostEntry::CATEGORY_OTHER, (float) $amount, $userId, 'Adaugat bugetul etapei Documentatie si autorizare.');
 
                 $updated++;
             }

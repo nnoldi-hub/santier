@@ -94,7 +94,7 @@ class ProjectCostCalculator
         self::HEALTH_AT_RISK => 'De verificat',
         self::HEALTH_MISSING_COSTS => 'Costuri lipsa?',
         self::HEALTH_ON_TRACK => 'In grafic',
-        self::HEALTH_NO_BUDGET => 'Fara buget',
+        self::HEALTH_NO_BUDGET => 'Doar urmarire costuri',
     ];
 
     /**

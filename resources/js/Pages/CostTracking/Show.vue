@@ -12,6 +12,7 @@
                 <span class="inline-flex items-center rounded-full px-3 py-1 text-sm font-medium" :class="badgeClass(summary.status)">{{ summary.status_label }}</span>
                 <Link :href="route('projects.budget.show', project.id)" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Buget pe etape</Link>
                 <Link :href="route('projects.stock.show', project.id)" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Stoc santier</Link>
+                <Link :href="group ? route('contractor-offers.group', group.id) : route('contractor-offers.project', project.id)" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Oferte constructori</Link>
                 <Link :href="permits?.url || route('permits.project', project.id)" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Acte si autorizare</Link>
                 <Link v-if="group" :href="route('project-groups.show', group.id)" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">{{ group.name }}</Link>
             </div>
@@ -251,6 +252,21 @@
             </section>
         </div>
 
+        <section v-if="contracts && contracts.length" class="bg-white border border-gray-200 rounded-xl p-4 mb-4">
+            <h3 class="font-semibold text-sm text-gray-800 mb-3">Contracte cu constructorii<span v-if="group" class="font-normal text-gray-500"> · cota acestei hale</span></h3>
+            <table class="min-w-full text-sm">
+                <tbody>
+                    <tr v-for="row in contracts" :key="row.id" class="border-t border-gray-100 first:border-t-0">
+                        <td class="py-1.5 pr-3 text-gray-800">{{ row.work }} <span class="text-xs text-gray-500">· {{ row.contractor }}</span></td>
+                        <td class="py-1.5 pr-3 text-right whitespace-nowrap">{{ money(row.invoiced) }} <span class="text-gray-400">/ {{ money(row.contracted) }}</span></td>
+                        <td class="py-1.5 pr-3 text-right whitespace-nowrap text-xs" :class="row.over ? 'font-medium text-red-700' : 'text-gray-600'">
+                            {{ row.over ? `depasit cu ${money(-row.remaining)}` : `ramas ${money(row.remaining)}` }}
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
         <section v-if="subcontractors.length" class="bg-white border border-gray-200 rounded-xl p-4 mb-4">
             <h3 class="font-semibold text-sm text-gray-800 mb-3">Subcontractori: contractat vs. facturat</h3>
             <table class="min-w-full text-sm">
@@ -294,6 +310,7 @@ const props = defineProps({
     group: { type: Object, default: null },
     permits: { type: Object, default: null },
     euro: { type: Object, default: null },
+    contracts: { type: Array, default: () => [] },
 });
 
 const selected = ref(null);

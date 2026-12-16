@@ -63,7 +63,7 @@ class ProjectGroupController extends Controller
         // Natural order: Hala C2 before Hala C10, as in the accounting program.
         $projects = $group->projects()->get()->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
         $euro = \App\Support\EuroCost::forProjects($projects);
-        $rows = $projects->map(function (Project $project) use ($euro) {
+        $rows = $projects->map(function (Project $project) use ($euro, $group) {
             $health = ProjectCostCalculator::projectHealth($project);
             $sold = (float) Quote::query()->where('tenant_id', $project->tenant_id)->where('project_id', $project->id)->where('status', 'accepted')->sum('total_net');
 
@@ -81,8 +81,7 @@ class ProjectGroupController extends Controller
                 'forecast' => $health['health']['forecast'],
                 'forecast_vs_budget' => $health['health']['forecast_vs_budget'],
                 'sold' => $sold > 0 ? round($sold, 2) : null,
-                'status' => $health['health']['status'],
-                'status_label' => $health['health']['status_label'],
+                ...$this->benchmarkStatus($health['health'], $euro[$project->id]['per_sqm_eur'], $project->benchmark_eur_sqm ?? $group->benchmark_eur_sqm),
             ];
         })->values();
 
@@ -341,5 +340,19 @@ class ProjectGroupController extends Controller
     {
         abort_unless((int) $group->tenant_id === TenantContext::id($request->user()), 404);
         $this->authorize('create', Project::class);
+    }
+
+    /**
+     * No budget but a benchmark per m2: how much of it is spent.
+     */
+    private function benchmarkStatus(array $health, ?float $perSqmEur, mixed $benchmark): array
+    {
+        if ($health['status'] === \App\Support\ProjectCostCalculator::HEALTH_NO_BUDGET && $benchmark && $perSqmEur !== null) {
+            $pct = (int) round(100 * $perSqmEur / (float) $benchmark);
+
+            return ['status' => $pct > 100 ? 'benchmark_over' : 'benchmark', 'status_label' => $pct . '% din reper'];
+        }
+
+        return ['status' => $health['status'], 'status_label' => $health['status_label']];
     }
 }
