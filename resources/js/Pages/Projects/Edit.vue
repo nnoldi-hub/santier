@@ -49,6 +49,10 @@
                         <label class="block text-sm font-medium text-gray-700 mb-1">Buget total (RON)</label>
                         <input v-model="form.total_budget" type="number" min="0" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
                     </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Suprafata construita (m²)</label>
+                        <input v-model="form.area_sqm" type="number" min="0" step="0.01" placeholder="pentru costul pe m²" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                    </div>
                 </div>
 
                 <!-- Date -->
@@ -172,6 +176,7 @@ const form = useForm({
     address:      props.project.address ?? '',
     status:       props.project.status,
     total_budget: props.project.total_budget ?? '',
+    area_sqm: props.project.area_sqm ?? '',
     start_date:   props.project.start_date ?? '',
     end_date:     props.project.end_date ?? '',
     description:  props.project.description ?? '',

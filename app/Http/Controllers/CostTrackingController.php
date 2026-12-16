@@ -38,6 +38,9 @@ class CostTrackingController extends Controller
             'at_risk_tolerance_pts' => ProjectCostCalculator::AT_RISK_TOLERANCE_PTS,
             'forecast_pace_min_progress' => ProjectCostCalculator::FORECAST_PACE_MIN_PROGRESS,
             'missing_costs_gap_pts' => ProjectCostCalculator::MISSING_COSTS_GAP_PTS,
+            'euro' => \App\Support\EuroCost::total(array_values(\App\Support\EuroCost::forProjects(
+                Project::query()->whereIn('id', $projects->pluck('project_id'))->get()
+            ))),
         ];
 
         return Inertia::render('CostTracking/Index', [
@@ -65,6 +68,7 @@ class CostTrackingController extends Controller
                 'client' => $project->client?->name,
             ],
             'permits' => $this->permits($project),
+            'euro' => \App\Support\EuroCost::forProject($project),
             'phaseOptions' => $project->phases()->reorder()->orderBy('order')->orderBy('id')->get(['id', 'name'])->map(fn ($phase) => ['id' => $phase->id, 'name' => $phase->name])->values(),
             'canEdit' => $request->user()->can('update', $project),
             'entriesLimit' => CostControlCenter::ENTRIES_LIMIT,

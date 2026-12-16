@@ -26,6 +26,7 @@
                 <div class="text-xs uppercase tracking-wider text-gray-400 mb-1">Cost real</div>
                 <div class="text-xl font-semibold text-gray-800">{{ formatCurrency(summary.actual_total) }}</div>
                 <div v-if="summary.forecast_total" class="text-xs text-gray-500 mt-1">estimat la final {{ formatCurrency(summary.forecast_total) }}</div>
+                <div v-if="summary.euro && summary.euro.eur" class="text-xs text-gray-500" :title="`Fiecare cost la cursul BNR din ziua lui; curs mediu ${summary.euro.avg_rate}`">≈ {{ formatEuro(summary.euro.eur) }} la cursul BNR al fiecarui cost</div>
             </div>
             <div class="bg-white border border-gray-200 rounded-xl p-4">
                 <div class="text-xs uppercase tracking-wider text-gray-400 mb-1">Necesita atentie</div>
@@ -70,7 +71,7 @@
                             <td class="py-2 pr-3">{{ formatCurrency(row.accepted_total_net) }}</td>
                             <td class="py-2 pr-3">
                                 <div>{{ formatCurrency(row.actual_total) }}</div>
-                                <div class="text-xs text-gray-500">Mat. {{ formatCurrency(row.actual_materials) }} · Subcontr. {{ formatCurrency(row.actual_subcontractors) }} · Manopera {{ formatCurrency(row.actual_labor) }}</div>
+                                <div class="text-xs text-gray-500">{{ breakdown(row) }}</div>
                             </td>
                             <td class="py-2 pr-3">
                                 <template v-if="row.budget_consumed_pct !== null && row.budget_consumed_pct !== undefined">
@@ -148,6 +149,22 @@ const sortedProjects = computed(() => {
 
 function formatCurrency(value) {
     return new Intl.NumberFormat('ro-RO', { style: 'currency', currency: 'RON', maximumFractionDigits: 2 }).format(value || 0);
+}
+
+function formatEuro(value) {
+    return new Intl.NumberFormat('ro-RO', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(value || 0);
+}
+
+function breakdown(row) {
+    const parts = [
+        ['Mat.', row.actual_materials],
+        ['Subcontr.', row.actual_subcontractors],
+        ['Manopera', row.actual_labor],
+        ['Utilaje', row.actual_equipment],
+        ['Alte costuri', row.actual_other],
+    ].filter(([, value]) => Number(value || 0) !== 0);
+
+    return parts.map(([label, value]) => `${label} ${formatCurrency(value)}`).join(' · ');
 }
 
 function formatDiff(value) {

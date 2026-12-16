@@ -39,6 +39,11 @@
                     <template v-if="summary.consumed_pct !== null">{{ pct(summary.consumed_pct) }} din buget</template>
                     <template v-if="summary.progress_pct !== null"> · progres {{ summary.progress_pct }}%</template>
                 </div>
+                <div v-if="euro && euro.eur" class="text-xs text-gray-600 mt-1" :title="`Fiecare cost la cursul BNR din ziua lui; curs mediu ${euro.avg_rate}`">
+                    ≈ {{ euro_(euro.eur) }}<span v-if="euro.area"> · {{ euro_(euro.per_sqm_eur, 2) }}/m² · {{ money(euro.per_sqm) }}/m²</span>
+                </div>
+                <div v-else-if="euro && euro.missing > 0 && summary.actual > 0" class="text-xs text-gray-400 mt-1">euro: lipsesc cursurile BNR pentru {{ euro.missing }} costuri</div>
+                <div v-else-if="euro && euro.area && summary.actual > 0" class="text-xs text-gray-600 mt-1">{{ money(euro.per_sqm) }}/m²</div>
             </div>
             <div class="bg-white border rounded-xl p-4" :class="summary.forecast_vs_budget > 0 ? 'border-red-200 bg-red-50/40' : 'border-gray-200'">
                 <div class="text-xs uppercase tracking-wider text-gray-400">Estimat la final</div>
@@ -288,6 +293,7 @@ const props = defineProps({
     allocationKeys: { type: Array, default: () => [] },
     group: { type: Object, default: null },
     permits: { type: Object, default: null },
+    euro: { type: Object, default: null },
 });
 
 const selected = ref(null);
@@ -345,6 +351,11 @@ function categorySummary(byCategory) {
 
 function barHeight(amount) {
     return Math.max(Number(amount) !== 0 ? 3 : 0, Math.round(Math.abs(Number(amount || 0)) / maxMonth.value * 100));
+}
+
+function euro_(value, decimals = 0) {
+    if (value === null || value === undefined) return '-';
+    return new Intl.NumberFormat('ro-RO', { style: 'currency', currency: 'EUR', minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value);
 }
 
 function money(value) {

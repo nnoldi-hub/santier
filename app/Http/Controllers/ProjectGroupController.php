@@ -62,7 +62,8 @@ class ProjectGroupController extends Controller
 
         // Natural order: Hala C2 before Hala C10, as in the accounting program.
         $projects = $group->projects()->get()->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
-        $rows = $projects->map(function (Project $project) {
+        $euro = \App\Support\EuroCost::forProjects($projects);
+        $rows = $projects->map(function (Project $project) use ($euro) {
             $health = ProjectCostCalculator::projectHealth($project);
             $sold = (float) Quote::query()->where('tenant_id', $project->tenant_id)->where('project_id', $project->id)->where('status', 'accepted')->sum('total_net');
 
@@ -70,6 +71,10 @@ class ProjectGroupController extends Controller
                 'id' => $project->id,
                 'name' => $project->name,
                 'cost_center_code' => $project->cost_center_code,
+                'area_sqm' => $project->area_sqm !== null ? (float) $project->area_sqm : null,
+                'actual_eur' => $euro[$project->id]['eur'],
+                'per_sqm' => $euro[$project->id]['per_sqm'],
+                'per_sqm_eur' => $euro[$project->id]['per_sqm_eur'],
                 'budget' => $health['budget'],
                 'actual' => $health['actual']['total'],
                 'progress_pct' => $health['progress'],
@@ -93,6 +98,8 @@ class ProjectGroupController extends Controller
                 'forecast' => round((float) $rows->sum(fn ($row) => (float) ($row['forecast'] ?? $row['actual'])), 2),
                 'sold' => $rows->contains(fn ($row) => $row['sold'] !== null) ? $sum('sold') : null,
             ],
+            'euro' => \App\Support\EuroCost::total(array_values($euro)),
+            'latestRate' => \App\Support\EuroCost::latestRate(),
             'keys' => $group->allocationKeys()->with('lines')->get()->map(fn (AllocationKey $key) => [
                 'id' => $key->id,
                 'name' => $key->name,
@@ -185,7 +192,9 @@ class ProjectGroupController extends Controller
         $data = $request->validate([
             'codes' => ['required', 'array'],
             'codes.*' => ['nullable', 'string', 'max:50'],
-        ]);
+            'areas' => ['nullable', 'array'],
+            'areas.*' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+        ], ['areas.*.numeric' => 'Suprafata se scrie ca numar, ex. 590.']);
 
         $projects = $group->projects()->get()->keyBy('id');
         $codes = collect($data['codes'])
@@ -211,7 +220,13 @@ class ProjectGroupController extends Controller
             $projects[$projectId]->update(['cost_center_code' => $code]);
         }
 
-        return back()->with('success', 'Codurile centrelor de cost au fost salvate.');
+        foreach ($data['areas'] ?? [] as $projectId => $area) {
+            if ($projects->has((int) $projectId)) {
+                $projects[(int) $projectId]->update(['area_sqm' => $area === null || $area === '' ? null : round((float) $area, 2)]);
+            }
+        }
+
+        return back()->with('success', 'Codurile si suprafetele centrelor de cost au fost salvate.');
     }
 
     public function storeKey(Request $request, ProjectGroup $group): RedirectResponse

@@ -18,6 +18,11 @@
             <table style="width: 100%; margin-top: 8px; font-size: 14px; border-collapse: collapse;">
                 <tr><td style="color: #6b7280; padding: 2px 0;">Cheltuit in {{ $report['month_label'] }}</td><td style="text-align: right;">{{ $money($row['month_cost']) }}</td></tr>
                 <tr><td style="color: #6b7280; padding: 2px 0;">Cost real pana acum</td><td style="text-align: right;">{{ $money($row['actual']) }}@if($row['budget'] !== null) din buget {{ $money($row['budget']) }}@endif</td></tr>
+                @if(! empty($row['actual_eur']))
+                <tr><td style="color: #6b7280; padding: 2px 0;">In euro (curs BNR al fiecarui cost)</td><td style="text-align: right;">{{ number_format($row['actual_eur'], 0, ',', '.') }} EUR
+                    @if(! empty($row['per_sqm_eur'])) · {{ number_format($row['per_sqm_eur'], 2, ',', '.') }} EUR/m² @endif
+                </td></tr>
+                @endif
                 @if($row['progress_pct'] !== null)
                     <tr><td style="color: #6b7280; padding: 2px 0;">Progres lucrari</td><td style="text-align: right;">{{ $row['progress_pct'] }}%@if($row['consumed_pct'] !== null) · {{ rtrim(rtrim(number_format($row['consumed_pct'], 1, ',', '.'), '0'), ',') }}% din buget consumat @endif</td></tr>
                 @endif

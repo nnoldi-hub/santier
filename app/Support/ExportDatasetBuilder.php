@@ -714,6 +714,8 @@ class ExportDatasetBuilder
                 'actual_materials' => $actual['materials'],
                 'actual_subcontractors' => $actual['subcontractors'],
                 'actual_labor' => $actual['labor'],
+                'actual_equipment' => $actual['equipment'] ?? 0.0,
+                'actual_other' => $actual['other'] ?? 0.0,
                 'actual_total' => $actual['total'],
                 'diff_vs_budget' => $budget !== null ? round($actual['total'] - $budget, 2) : null,
                 'progress_pct' => $progress,

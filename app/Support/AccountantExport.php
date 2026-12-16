@@ -23,6 +23,7 @@ class AccountantExport
         'Data', 'Tip document', 'Numar', 'Furnizor', 'CUI furnizor',
         'Valoare fara TVA', 'TVA', 'Total', 'Moneda',
         'Santier (centru de cost)', 'Cod centru cost', 'Etapa', 'Categorie', 'Status plata', 'Sursa', 'Repartizare', 'ID Modulia',
+        'Curs BNR EUR', 'Valoare EUR fara TVA',
     ];
 
     private const CATEGORY_NAMES = [
@@ -139,7 +140,16 @@ class AccountantExport
 
         return $invoices->concat($documents)->concat($expenses)
             ->sortBy([['date', 'asc'], ['number', 'asc']])
-            ->values();
+            ->values()
+            ->map(function (array $row) {
+                // For information: the books stay in lei.
+                $rate = ($row['currency'] ?? 'RON') === 'EUR' || ! $row['date'] ? null : EuroCost::rate($row['date']);
+
+                return $row + [
+                    'eur_rate' => $rate,
+                    'net_eur' => ($row['currency'] ?? 'RON') === 'EUR' ? $row['net'] : ($rate ? round((float) $row['net'] / $rate, 2) : null),
+                ];
+            });
     }
 
     /**
@@ -185,8 +195,8 @@ class AccountantExport
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(12);
 
         $sheet->fromArray(self::COLUMNS, null, 'A4');
-        $sheet->getStyle('A4:Q4')->getFont()->setBold(true);
-        $sheet->getStyle('A4:Q4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F1F5F9');
+        $sheet->getStyle('A4:S4')->getFont()->setBold(true);
+        $sheet->getStyle('A4:S4')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F1F5F9');
 
         $line = 5;
         foreach ($rows as $row) {
@@ -201,11 +211,17 @@ class AccountantExport
         }
 
         $sheet->getStyle('F5:H' . max(5, $line))->getNumberFormat()->setFormatCode('#,##0.00');
-        foreach (['A' => 12, 'B' => 20, 'C' => 18, 'D' => 32, 'E' => 14, 'F' => 16, 'G' => 12, 'H' => 14, 'I' => 8, 'J' => 32, 'K' => 14, 'L' => 26, 'M' => 16, 'N' => 16, 'O' => 16, 'P' => 22, 'Q' => 12] as $column => $width) {
+        $sheet->getStyle('R5:R' . max(5, $line))->getNumberFormat()->setFormatCode('0.0000');
+        $sheet->getStyle('S5:S' . max(5, $line))->getNumberFormat()->setFormatCode('#,##0.00');
+        if ($rows->isNotEmpty()) {
+            $sheet->setCellValue('S' . $line, '=SUM(S5:S' . ($line - 1) . ')');
+            $sheet->getStyle('S' . $line)->getFont()->setBold(true);
+        }
+        foreach (['A' => 12, 'B' => 20, 'C' => 18, 'D' => 32, 'E' => 14, 'F' => 16, 'G' => 12, 'H' => 14, 'I' => 8, 'J' => 32, 'K' => 14, 'L' => 26, 'M' => 16, 'N' => 16, 'O' => 16, 'P' => 22, 'Q' => 12, 'R' => 12, 'S' => 16] as $column => $width) {
             $sheet->getColumnDimension($column)->setWidth($width);
         }
         $sheet->freezePane('A5');
-        $sheet->setAutoFilter('A4:Q' . max(4, $line - 1));
+        $sheet->setAutoFilter('A4:S' . max(4, $line - 1));
 
         $summary = $spreadsheet->createSheet();
         $summary->setTitle('Total pe santiere');

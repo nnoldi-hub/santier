@@ -15,7 +15,7 @@ class Project extends Model
     use BelongsToTenant, RecordsChangeHistory, SoftDeletes;
 
     protected $fillable = [
-        'tenant_id', 'client_id', 'project_group_id', 'created_by', 'name', 'cost_center_code', 'description',
+        'tenant_id', 'client_id', 'project_group_id', 'created_by', 'name', 'cost_center_code', 'area_sqm', 'description',
         'address', 'status', 'start_date', 'end_date', 'total_budget', 'notes',
         'plan_approved_at', 'plan_approved_by',
     ];
@@ -24,6 +24,7 @@ class Project extends Model
         'start_date'       => 'date',
         'end_date'         => 'date',
         'total_budget'     => 'decimal:2',
+        'area_sqm'         => 'decimal:2',
         'plan_approved_at' => 'datetime',
     ];
 

@@ -36,6 +36,8 @@ class MonthlyCostReport
                 ->orderBy('name')
                 ->get();
 
+            $euro = EuroCost::forProjects($projects);
+
             $rows = [];
             foreach ($projects as $project) {
                 $entries = CostEntry::query()->where('tenant_id', $tenantId)->where('project_id', $project->id);
@@ -58,6 +60,8 @@ class MonthlyCostReport
                     'name' => $project->name,
                     'month_cost' => round($monthCost, 2),
                     'actual' => round($health['actual']['total'], 2),
+                    'actual_eur' => $euro[$project->id]['eur'],
+                    'per_sqm_eur' => $euro[$project->id]['per_sqm_eur'],
                     'budget' => $health['budget'],
                     'consumed_pct' => $health['health']['consumed_pct'],
                     'progress_pct' => $health['progress'],

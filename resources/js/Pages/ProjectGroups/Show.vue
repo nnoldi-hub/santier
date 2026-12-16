@@ -30,6 +30,10 @@
             <div class="rounded-xl border border-gray-200 bg-white p-4">
                 <div class="text-xs uppercase tracking-wider text-gray-400">Cost real</div>
                 <div class="text-lg font-semibold text-gray-800">{{ money(totals.actual) }}</div>
+                <div v-if="euro && euro.eur" class="text-xs text-gray-600 mt-1" :title="`Fiecare cost la cursul BNR din ziua lui; curs mediu ${euro.avg_rate}`">
+                    ≈ {{ eur(euro.eur) }}<span v-if="euro.area"> · {{ eur(euro.per_sqm_eur, 2) }}/m² pe {{ number(euro.area) }} m²</span>
+                </div>
+                <div v-else-if="euro && euro.missing > 0 && totals.actual > 0" class="text-xs text-gray-400 mt-1">euro: lipsesc cursurile BNR pentru {{ euro.missing }} costuri</div>
             </div>
             <div class="rounded-xl border border-gray-200 bg-white p-4">
                 <div class="text-xs uppercase tracking-wider text-gray-400">Estimat la final</div>
@@ -46,8 +50,11 @@
                         <tr class="text-left text-xs text-gray-500 border-b">
                             <th class="py-2 pr-3 font-medium">Centru de cost</th>
                             <th class="py-2 pr-3 font-medium">Cod contabil</th>
+                            <th class="py-2 pr-3 font-medium">Suprafata m²</th>
                             <th class="py-2 pr-3 font-medium text-right">Buget</th>
                             <th class="py-2 pr-3 font-medium text-right">Real</th>
+                            <th class="py-2 pr-3 font-medium text-right">Real EUR</th>
+                            <th class="py-2 pr-3 font-medium text-right">EUR/m²</th>
                             <th class="py-2 pr-3 font-medium text-right">Estimat final</th>
                             <th class="py-2 pr-3 font-medium">Status</th>
                             <th class="py-2 pr-3"></th>
@@ -63,8 +70,17 @@
                                 <input v-if="canManage" v-model="codesForm.codes[project.id]" type="text" maxlength="50" placeholder="ex. H01" class="w-24 rounded-lg border border-gray-300 px-2 py-1 text-sm" />
                                 <span v-else class="text-gray-700">{{ project.cost_center_code || '-' }}</span>
                             </td>
+                            <td class="py-2 pr-3">
+                                <input v-if="canManage" v-model="codesForm.areas[project.id]" type="number" min="0" step="0.01" placeholder="ex. 590" class="w-24 rounded-lg border border-gray-300 px-2 py-1 text-sm" />
+                                <span v-else class="text-gray-700">{{ project.area_sqm ?? '-' }}</span>
+                            </td>
                             <td class="py-2 pr-3 text-right whitespace-nowrap">{{ money(project.budget) }}</td>
-                            <td class="py-2 pr-3 text-right whitespace-nowrap">{{ money(project.actual) }}</td>
+                            <td class="py-2 pr-3 text-right whitespace-nowrap">
+                                {{ money(project.actual) }}
+                                <div v-if="project.per_sqm" class="text-xs text-gray-500">{{ money(project.per_sqm) }}/m²</div>
+                            </td>
+                            <td class="py-2 pr-3 text-right whitespace-nowrap">{{ eur(project.actual_eur) }}</td>
+                            <td class="py-2 pr-3 text-right whitespace-nowrap">{{ eur(project.per_sqm_eur, 2) }}</td>
                             <td class="py-2 pr-3 text-right whitespace-nowrap" :class="project.forecast_vs_budget > 0 && ['over_budget', 'at_risk'].includes(project.status) ? 'text-red-600 font-medium' : ''">{{ money(project.forecast) }}</td>
                             <td class="py-2 pr-3"><span class="rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap" :class="badgeClass(project.status)">{{ project.status_label }}</span></td>
                             <td class="py-2 pr-3 text-right">
@@ -76,10 +92,12 @@
             </div>
 
             <div v-if="canManage && projects.length" class="mt-3 flex flex-wrap items-center gap-3">
-                <button type="button" :disabled="codesForm.processing || !codesChanged" class="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50" @click="saveCodes">Salveaza codurile</button>
+                <button type="button" :disabled="codesForm.processing || !codesChanged" class="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50" @click="saveCodes">Salveaza codurile si suprafetele</button>
                 <button type="button" class="text-xs text-sky-700 hover:underline" @click="fillCodes">Completeaza H01, H02 ... in ordinea de mai sus</button>
                 <span class="text-xs text-gray-500">Codul din programul de contabilitate; apare in exportul pentru contabil.</span>
+                <span v-if="latestRate" class="text-xs text-gray-500">Euro: fiecare cost la cursul BNR din ziua lui (ultimul curs: {{ latestRate.rate }} lei, {{ latestRate.date }}).</span>
                 <p v-if="codesForm.errors.codes" class="w-full text-sm text-red-600">{{ codesForm.errors.codes }}</p>
+                <p v-if="Object.keys(codesForm.errors).some((key) => key.startsWith('areas'))" class="w-full text-sm text-red-600">{{ Object.entries(codesForm.errors).find(([key]) => key.startsWith('areas'))[1] }}</p>
             </div>
 
             <form v-if="canManage" class="mt-4 grid gap-3 md:grid-cols-2" @submit.prevent="attachForm.post(route('project-groups.projects.attach', group.id), { preserveScroll: true, onSuccess: () => attachForm.reset() })">
@@ -177,21 +195,34 @@ const props = defineProps({
     freeProjects: { type: Array, default: () => [] },
     canManage: { type: Boolean, default: false },
     permits: { type: Object, default: null },
+    euro: { type: Object, default: null },
+    latestRate: { type: Object, default: null },
 });
+
+function eur(value, decimals = 0) {
+    if (value === null || value === undefined) return '-';
+    return new Intl.NumberFormat('ro-RO', { style: 'currency', currency: 'EUR', minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value);
+}
 
 const attachForm = useForm({ project_ids: [], hall_names: '' });
 
-const codesForm = useForm({ codes: {} });
+const codesForm = useForm({ codes: {}, areas: {} });
 function loadCodes() {
     const codes = {};
-    props.projects.forEach((project) => { codes[project.id] = project.cost_center_code || ''; });
+    const areas = {};
+    props.projects.forEach((project) => {
+        codes[project.id] = project.cost_center_code || '';
+        areas[project.id] = project.area_sqm ?? '';
+    });
     codesForm.codes = codes;
-    codesForm.defaults({ codes: { ...codes } });
+    codesForm.areas = areas;
+    codesForm.defaults({ codes: { ...codes }, areas: { ...areas } });
 }
 loadCodes();
 watch(() => props.projects, loadCodes);
 
-const codesChanged = computed(() => props.projects.some((project) => (codesForm.codes[project.id] || '') !== (project.cost_center_code || '')));
+const codesChanged = computed(() => props.projects.some((project) => (codesForm.codes[project.id] || '') !== (project.cost_center_code || '')
+    || String(codesForm.areas[project.id] ?? '') !== String(project.area_sqm ?? '')));
 
 function fillCodes() {
     props.projects.forEach((project, index) => {
@@ -200,7 +231,10 @@ function fillCodes() {
 }
 
 function saveCodes() {
-    codesForm.patch(route('project-groups.codes.update', props.group.id), { preserveScroll: true });
+    codesForm.transform((data) => ({
+        codes: data.codes,
+        areas: Object.fromEntries(Object.entries(data.areas).map(([id, area]) => [id, area === '' || area === null ? null : Number(area)])),
+    })).patch(route('project-groups.codes.update', props.group.id), { preserveScroll: true });
 }
 const keyForm = useForm({ id: null, name: 'Dupa suprafata', method: 'area', weights: {}, included: {} });
 
@@ -251,6 +285,12 @@ function sameAreaForAll() {
 // m2 and percentages are different numbers: start the new method empty.
 function methodChanged() {
     keyForm.weights = {};
+    // By area: the areas of the halls, when they are filled in.
+    if (keyForm.method === 'area') {
+        props.projects.forEach((project) => {
+            if (project.area_sqm) keyForm.weights[project.id] = project.area_sqm;
+        });
+    }
     keyForm.clearErrors();
 }
 
