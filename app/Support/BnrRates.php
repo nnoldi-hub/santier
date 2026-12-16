@@ -14,9 +14,10 @@ use RuntimeException;
  */
 class BnrRates
 {
-    public const DAILY_URL = 'https://www.bnr.ro/nbrfxrates.xml';
+    /** Since 6 August 2026 the XML files are only on curs.bnr.ro. */
+    public const DAILY_URL = 'https://curs.bnr.ro/nbrfxrates.xml';
 
-    public const YEAR_URL = 'https://www.bnr.ro/files/xml/years/nbrfxrates%d.xml';
+    public const YEAR_URL = 'https://curs.bnr.ro/files/xml/years/nbrfxrates%d.xml';
 
     public const CURRENCIES = ['EUR', 'USD'];
 
@@ -38,9 +39,11 @@ class BnrRates
      */
     public static function parse(string $xml): array
     {
+        $xml = preg_replace('/^\xEF\xBB\xBF/', '', $xml);
         $document = new DOMDocument();
         if (trim($xml) === '' || ! @$document->loadXML($xml, LIBXML_NONET)) {
-            throw new RuntimeException('Fisierul BNR nu este un XML valid.');
+            $start = trim(mb_substr(preg_replace('/\s+/', ' ', strip_tags($xml)), 0, 80));
+            throw new RuntimeException('Fisierul BNR nu este un XML valid' . ($start !== '' ? ' (incepe cu: ' . $start . ')' : '') . '.');
         }
 
         $rates = [];
@@ -95,7 +98,10 @@ class BnrRates
 
     private static function download(string $url): string
     {
-        $response = Http::timeout(30)->retry(2, 2000, throw: false)->get($url);
+        $response = Http::timeout(30)
+            ->withHeaders(['Accept' => 'application/xml,text/xml;q=0.9,*/*;q=0.8', 'User-Agent' => 'Modulia/1.0 (+https://modulia.ro)'])
+            ->retry(2, 2000, throw: false)
+            ->get($url);
         if (! $response->successful()) {
             throw new RuntimeException('BNR nu a raspuns (' . $response->status() . ') la ' . $url);
         }

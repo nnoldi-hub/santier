@@ -67,8 +67,8 @@ XML;
         ], $rates);
 
         Http::fake([
-            'www.bnr.ro/nbrfxrates.xml' => Http::response(self::DAILY),
-            'www.bnr.ro/files/xml/years/nbrfxrates2026.xml' => Http::response(self::YEAR),
+            'curs.bnr.ro/nbrfxrates.xml' => Http::response(self::DAILY),
+            'curs.bnr.ro/files/xml/years/nbrfxrates2026.xml' => Http::response(self::YEAR),
         ]);
         [, $halls] = $this->site();
         CostEntry::query()->update(['incurred_on' => '2026-07-09']);
@@ -78,14 +78,14 @@ XML;
         Http::assertSent(fn ($request) => str_contains($request->url(), 'nbrfxrates2026.xml'));
 
         // Second run: the year is there, only today's file.
-        Http::fake(['www.bnr.ro/nbrfxrates.xml' => Http::response(self::DAILY)]);
+        Http::fake(['curs.bnr.ro/nbrfxrates.xml' => Http::response(self::DAILY)]);
         $this->artisan('rates:bnr')->assertSuccessful();
         Http::assertNotSent(fn ($request) => str_contains($request->url(), 'years'));
     }
 
     public function test_bnr_down_fails_without_breaking_anything(): void
     {
-        Http::fake(['www.bnr.ro/*' => Http::response('', 503)]);
+        Http::fake(['curs.bnr.ro/*' => Http::response('', 503)]);
 
         $this->artisan('rates:bnr')->assertFailed();
         $this->assertSame(0, ExchangeRate::query()->count());
