@@ -15,7 +15,7 @@ class CostAllocation extends Model
 {
     use BelongsToTenant;
 
-    protected $fillable = ['tenant_id', 'source_type', 'source_id', 'allocation_key_id', 'key_name', 'created_by'];
+    protected $fillable = ['tenant_id', 'source_type', 'source_id', 'allocation_key_id', 'key_name', 'phase_kind', 'created_by'];
 
     public function source(): MorphTo
     {

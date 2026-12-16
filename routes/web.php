@@ -590,6 +590,14 @@ Route::middleware('auth')->group(function () {
         Route::post('santiere/{group}/chei', [\App\Http\Controllers\ProjectGroupController::class, 'storeKey'])->name('project-groups.keys.store');
         Route::patch('santiere/{group}/chei/{key}', [\App\Http\Controllers\ProjectGroupController::class, 'updateKey'])->name('project-groups.keys.update');
         Route::delete('santiere/{group}/chei/{key}', [\App\Http\Controllers\ProjectGroupController::class, 'destroyKey'])->name('project-groups.keys.destroy');
+        Route::get('projects/{project}/autorizare', [\App\Http\Controllers\PermitController::class, 'project'])->name('permits.project');
+        Route::post('projects/{project}/autorizare/porneste', [\App\Http\Controllers\PermitController::class, 'startProject'])->name('permits.project.start');
+        Route::get('santiere/{group}/autorizare', [\App\Http\Controllers\PermitController::class, 'group'])->name('permits.group');
+        Route::post('santiere/{group}/autorizare/porneste', [\App\Http\Controllers\PermitController::class, 'startGroup'])->name('permits.group.start');
+        Route::post('autorizare/acte', [\App\Http\Controllers\PermitController::class, 'store'])->name('permits.items.store');
+        Route::patch('autorizare/acte/{item}', [\App\Http\Controllers\PermitController::class, 'update'])->name('permits.items.update');
+        Route::delete('autorizare/acte/{item}', [\App\Http\Controllers\PermitController::class, 'destroy'])->name('permits.items.destroy');
+        Route::post('autorizare/buget', [\App\Http\Controllers\PermitController::class, 'budget'])->name('permits.budget');
         Route::post('costuri/imparte', [\App\Http\Controllers\CostAllocationController::class, 'store'])->name('cost-allocations.store');
         Route::delete('costuri/imparte', [\App\Http\Controllers\CostAllocationController::class, 'destroy'])->name('cost-allocations.destroy');
         Route::get('cheltuieli', [\App\Http\Controllers\ExpenseController::class, 'index'])->name('expenses.index');

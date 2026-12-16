@@ -5,10 +5,12 @@ namespace App\Support;
 use App\Models\AllocationKey;
 use App\Models\CostAllocation;
 use App\Models\CostAllocationLine;
+use App\Models\CostEntry;
 use App\Models\Document;
 use App\Models\Expense;
 use App\Models\MaterialInvoice;
 use App\Models\Project;
+use App\Models\ProjectPhase;
 use App\Models\Scopes\TenantScope;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -29,8 +31,15 @@ class CostAllocator
         'expense' => Expense::class,
     ];
 
-    public static function apply(Model $source, AllocationKey $key, ?int $userId = null): CostAllocation
+    /** Pick the phase from what the cost is: services and fees go on Documentation. */
+    public const PHASE_AUTO = 'auto';
+
+    public static function apply(Model $source, AllocationKey $key, ?int $userId = null, ?string $phaseKind = self::PHASE_AUTO): CostAllocation
     {
+        if ($phaseKind === self::PHASE_AUTO) {
+            $phaseKind = self::defaultPhaseKind($source);
+        }
+
         self::assertSupported($source);
 
         $shares = $key->shares();
@@ -43,10 +52,10 @@ class CostAllocator
             throw new InvalidArgumentException('Cheia nu apartine contului.');
         }
 
-        $allocation = DB::transaction(function () use ($source, $key, $shares, $tenantId, $userId) {
+        $allocation = DB::transaction(function () use ($source, $key, $shares, $tenantId, $userId, $phaseKind) {
             $allocation = CostAllocation::withoutGlobalScope(TenantScope::class)->updateOrCreate(
                 ['source_type' => $source->getMorphClass(), 'source_id' => $source->getKey()],
-                ['tenant_id' => $tenantId, 'allocation_key_id' => $key->id, 'key_name' => $key->name, 'created_by' => $userId]
+                ['tenant_id' => $tenantId, 'allocation_key_id' => $key->id, 'key_name' => $key->name, 'phase_kind' => $phaseKind, 'created_by' => $userId]
             );
 
             $allocation->lines()->delete();
@@ -64,6 +73,47 @@ class CostAllocator
         self::resync($source);
 
         return $allocation->load('lines');
+    }
+
+    /**
+     * Moves the shares of a split cost on the documentation phase of each
+     * project (or back on no phase).
+     */
+    public static function setPhaseKind(Model $source, ?string $phaseKind): void
+    {
+        CostAllocation::withoutGlobalScope(TenantScope::class)
+            ->where('source_type', $source->getMorphClass())
+            ->where('source_id', $source->getKey())
+            ->update(['phase_kind' => $phaseKind]);
+
+        self::resync($source);
+    }
+
+    /**
+     * Services, fees and approvals are the cost of getting started.
+     */
+    public static function defaultPhaseKind(Model $source): ?string
+    {
+        $category = match (true) {
+            $source instanceof MaterialInvoice => $source->costCategory(),
+            $source instanceof Expense => $source->category ?: CostEntry::CATEGORY_OTHER,
+            default => null,
+        };
+
+        return $category === CostEntry::CATEGORY_OTHER ? ProjectPhase::KIND_DOCUMENTATION : null;
+    }
+
+    /**
+     * Phase of each project's share: only the documentation phase is used.
+     *
+     * @return array<int, int|null> project id => phase id
+     */
+    public static function phaseIds(CostAllocation $allocation): array
+    {
+        $projectIds = $allocation->lines->pluck('project_id')->map(fn ($id) => (int) $id)->all();
+        $phases = $allocation->phase_kind === ProjectPhase::KIND_DOCUMENTATION ? ProjectPhase::documentationPhaseIds($projectIds) : [];
+
+        return collect($projectIds)->mapWithKeys(fn (int $id) => [$id => $phases[$id] ?? null])->all();
     }
 
     public static function clear(Model $source): void
@@ -137,7 +187,7 @@ class CostAllocator
      * @param  callable(Model): (array{0: float, 1: string}|null)  $netAndCategory  null when the source does not count
      * @return array<string, float> category => amount
      */
-    public static function allocatedToProject(Project $project, string $sourceClass, callable $netAndCategory): array
+    public static function allocatedToProject(Project $project, string $sourceClass, callable $netAndCategory, ?int $phaseId = null): array
     {
         $morph = (new $sourceClass())->getMorphClass();
 
@@ -153,6 +203,10 @@ class CostAllocator
             $source = $sourceClass::withoutGlobalScope(TenantScope::class)->find($allocation->source_id);
             $counted = $source ? $netAndCategory($source) : null;
             if ($counted === null) {
+                continue;
+            }
+
+            if ($phaseId !== null && (self::phaseIds($allocation)[(int) $project->id] ?? null) !== $phaseId) {
                 continue;
             }
 

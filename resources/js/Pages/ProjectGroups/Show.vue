@@ -6,7 +6,16 @@
                 <h2 class="text-xl font-semibold text-gray-800 mt-1">{{ group.name }}</h2>
                 <p class="text-sm text-gray-500">{{ projects.length }} centre de cost · sume fara TVA</p>
             </div>
-            <Link :href="route('expenses.index')" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Cheltuieli comune</Link>
+            <div class="flex flex-wrap gap-2">
+                <Link :href="route('permits.group', group.id)" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Acte si autorizare</Link>
+                <Link :href="route('expenses.index')" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Cheltuieli comune</Link>
+            </div>
+        </div>
+
+        <PermitsBanner v-if="permits" :summary="permits" :url="route('permits.group', group.id)" />
+        <div v-else-if="canManage && projects.length" class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+            <span>Pregateste etapa <strong>Documentatie si autorizare</strong> pe toate cele {{ projects.length }} hale: lista de acte (certificat de urbanism, avize, autorizatie, taxe) si costurile lor pe etapa.</span>
+            <button type="button" class="rounded-lg bg-sky-600 px-3 py-1.5 font-medium text-white hover:bg-sky-700" @click="router.post(route('permits.group.start', group.id))">Pregateste etapa</button>
         </div>
 
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
@@ -157,6 +166,7 @@
 import { computed, watch } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import PermitsBanner from '@/Components/PermitsBanner.vue';
 
 const props = defineProps({
     group: { type: Object, required: true },
@@ -166,6 +176,7 @@ const props = defineProps({
     methods: { type: Object, default: () => ({}) },
     freeProjects: { type: Array, default: () => [] },
     canManage: { type: Boolean, default: false },
+    permits: { type: Object, default: null },
 });
 
 const attachForm = useForm({ project_ids: [], hall_names: '' });

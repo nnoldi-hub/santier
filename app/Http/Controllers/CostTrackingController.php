@@ -64,7 +64,8 @@ class CostTrackingController extends Controller
                 'status' => $project->status,
                 'client' => $project->client?->name,
             ],
-            'phaseOptions' => $project->phases()->orderBy('id')->get(['id', 'name'])->map(fn ($phase) => ['id' => $phase->id, 'name' => $phase->name])->values(),
+            'permits' => $this->permits($project),
+            'phaseOptions' => $project->phases()->reorder()->orderBy('order')->orderBy('id')->get(['id', 'name'])->map(fn ($phase) => ['id' => $phase->id, 'name' => $phase->name])->values(),
             'canEdit' => $request->user()->can('update', $project),
             'entriesLimit' => CostControlCenter::ENTRIES_LIMIT,
             'categoryLabels' => \App\Models\ProjectBudgetLine::$categoryLabels,
@@ -96,6 +97,25 @@ class CostTrackingController extends Controller
         }
 
         $source = $entry->source;
+
+        // A split cost: all its shares go on Documentation, or on no phase.
+        if ((int) $entry->split_no > 0 && $source) {
+            $isDocumentation = $phaseId !== null && $project->phases()->whereKey($phaseId)->where('kind', \App\Models\ProjectPhase::KIND_DOCUMENTATION)->exists();
+            if ($phaseId !== null && ! $isDocumentation) {
+                return back()->with('error', 'Un cost impartit pe hale poate sta doar pe etapa Documentatie si autorizare (pe fiecare hala) sau fara etapa.');
+            }
+
+            \App\Support\CostAllocator::setPhaseKind($source, $isDocumentation ? \App\Models\ProjectPhase::KIND_DOCUMENTATION : null);
+
+            return back()->with('success', $isDocumentation ? 'Cota fiecarei hale este acum pe etapa Documentatie si autorizare.' : 'Costul impartit nu mai este pe nicio etapa.');
+        }
+
+        if ($source instanceof \App\Models\Expense) {
+            $source->update(['phase_id' => $phaseId]);
+
+            return back()->with('success', 'Costul a fost mutat pe etapa aleasa.');
+        }
+
         if ($source instanceof MaterialInvoice) {
             $source->update(['phase_id' => $phaseId]);
         } elseif ($source instanceof Document) {
@@ -105,5 +125,20 @@ class CostTrackingController extends Controller
         }
 
         return back()->with('success', 'Costul a fost mutat pe etapa aleasa.');
+    }
+
+    /**
+     * Papers before work starts: the project's list, or its site's.
+     */
+    private function permits(Project $project): ?array
+    {
+        ['items' => $items, 'group' => $group] = \App\Support\PermitChecklist::forProject($project);
+        $summary = \App\Support\PermitChecklist::summary($items);
+
+        return [
+            'summary' => $summary,
+            'url' => $group ? route('permits.group', $group) : route('permits.project', $project),
+            'scope' => $group ? 'santierul ' . $group->name : null,
+        ];
     }
 }

@@ -32,7 +32,7 @@ class CostControlCenter
 
     public static function forProject(Project $project): array
     {
-        $phases = $project->phases()->orderBy('id')->get(['id', 'name', 'progress_pct', 'status', 'order']);
+        $phases = $project->phases()->reorder()->orderBy('order')->orderBy('id')->get(['id', 'name', 'progress_pct', 'status', 'order']);
         $activeBudget = ProjectCostCalculator::activeBudget($project);
         $budgetLines = $activeBudget ? $activeBudget->lines()->get(['phase_id', 'category', 'amount']) : collect();
 

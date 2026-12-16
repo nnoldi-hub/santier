@@ -21,6 +21,11 @@ class ProjectGroup extends Model
         return $this->hasMany(Project::class)->orderBy('name');
     }
 
+    public function permitItems(): HasMany
+    {
+        return $this->hasMany(PermitItem::class)->orderBy('sort_order')->orderBy('id');
+    }
+
     public function allocationKeys(): HasMany
     {
         return $this->hasMany(AllocationKey::class)->orderBy('name');

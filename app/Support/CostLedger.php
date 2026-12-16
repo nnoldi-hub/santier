@@ -248,7 +248,8 @@ class CostLedger
 
     /**
      * One row for a cost on one project; one row per share for a cost split
-     * between projects (split_no 1..n), all on no phase.
+     * between projects (split_no 1..n), on no phase or on each project's
+     * documentation phase.
      */
     private static function write(Model $source, array $attributes): void
     {
@@ -273,8 +274,9 @@ class CostLedger
         }
 
         $shares = CostAllocator::split($allocation, (float) $attributes['amount_net'], isset($attributes['vat_amount']) ? (float) $attributes['vat_amount'] : null);
+        $phaseIds = CostAllocator::phaseIds($allocation);
 
-        DB::transaction(function () use ($base, $tenant, $attributes, $shares, $allocation) {
+        DB::transaction(function () use ($base, $tenant, $attributes, $shares, $allocation, $phaseIds) {
             CostEntry::withoutGlobalScope(TenantScope::class)->where($base)->delete();
 
             foreach ($shares as $index => $share) {
@@ -283,7 +285,7 @@ class CostLedger
                 CostEntry::withoutGlobalScope(TenantScope::class)->create(array_merge($attributes, $tenant, $base, [
                     'split_no' => $index + 1,
                     'project_id' => $share['project_id'],
-                    'phase_id' => null,
+                    'phase_id' => $phaseIds[$share['project_id']] ?? null,
                     'amount_net' => $share['amount'],
                     'vat_amount' => $share['vat'],
                     'description' => mb_substr(trim(($attributes['description'] ?? 'Cost') . ' · cota ' . $percent . '% (' . $allocation->key_name . ')'), 0, 255),

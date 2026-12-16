@@ -106,7 +106,10 @@ class EFacturaImporter
             $invoice = MaterialInvoice::create([
                 'tenant_id' => $tenantId,
                 'project_id' => $choices['project_id'],
-                'phase_id' => $choices['phase_id'] ?? null,
+                // Services and fees with no phase chosen: Documentation, if the project has it.
+                'phase_id' => $choices['phase_id'] ?? (($choices['cost_category'] ?? 'materials') === 'other'
+                    ? (\App\Models\ProjectPhase::documentationPhaseIds([(int) $choices['project_id']])[(int) $choices['project_id']] ?? null)
+                    : null),
                 'material_id' => $firstMaterialId,
                 'supplier_id' => $supplier->id,
                 'supplier_name' => $supplier->name,

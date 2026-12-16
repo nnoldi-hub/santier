@@ -8,8 +8,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ProjectPhase extends Model
 {
+    /** The phase of papers, approvals and fees before work starts. */
+    public const KIND_DOCUMENTATION = 'documentation';
+
+    public const DOCUMENTATION_NAME = 'Documentatie si autorizare';
+
     protected $fillable = [
-        'project_id', 'name', 'type', 'order', 'start_date', 'end_date',
+        'project_id', 'name', 'type', 'kind', 'order', 'start_date', 'end_date',
         'duration_days', 'buffer_days', 'status', 'progress_pct', 'contractor_id', 'parent_id', 'notes',
     ];
 
@@ -22,6 +27,26 @@ class ProjectPhase extends Model
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);
+    }
+
+    /**
+     * @param  array<int, int>  $projectIds
+     * @return array<int, int> project id => id of its documentation phase
+     */
+    public static function documentationPhaseIds(array $projectIds): array
+    {
+        if ($projectIds === []) {
+            return [];
+        }
+
+        return self::query()
+            ->whereIn('project_id', $projectIds)
+            ->where('kind', self::KIND_DOCUMENTATION)
+            ->orderBy('id')
+            ->get(['id', 'project_id'])
+            ->reverse()
+            ->mapWithKeys(fn (self $phase) => [(int) $phase->project_id => (int) $phase->id])
+            ->all();
     }
 
     public function tasks(): HasMany

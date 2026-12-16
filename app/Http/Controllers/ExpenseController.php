@@ -112,6 +112,9 @@ class ExpenseController extends Controller
             $expense = Expense::withoutEvents(fn () => Expense::create([
                 'tenant_id' => $tenantId,
                 'project_id' => $projectId,
+                'phase_id' => $projectId && ($data['category'] ?? 'other') === 'other'
+                    ? (\App\Models\ProjectPhase::documentationPhaseIds([(int) $projectId])[(int) $projectId] ?? null)
+                    : null,
                 'category' => $data['category'],
                 'description' => $data['description'],
                 'payee' => $data['payee'] ?? null,

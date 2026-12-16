@@ -109,6 +109,7 @@ class ProjectGroupController extends Controller
                 ->orderBy('name')
                 ->get(['id', 'name']),
             'canManage' => $request->user()->can('create', Project::class),
+            'permits' => \App\Support\PermitChecklist::summary($group->permitItems()->get()),
         ]);
     }
 

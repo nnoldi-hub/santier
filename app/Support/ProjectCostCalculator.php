@@ -355,14 +355,15 @@ class ProjectCostCalculator
                 $byCategory[$category] = ($byCategory[$category] ?? 0) + (float) $expense->amount_net;
             });
 
-        // Shares of costs split between projects (they carry no phase).
-        if ($phaseId === null) {
+        // Shares of costs split between projects (on no phase, or on the
+        // documentation phase of each project).
+        {
             $shares = [
                 \App\Support\CostAllocator::allocatedToProject($project, MaterialInvoice::class, fn (MaterialInvoice $invoice) => ($invoice->trashed() || $invoice->payment_status === 'cancelled' || ! $invoice->project_id)
-                    ? null : [self::materialInvoiceNetAmount($invoice), $invoice->costCategory()]),
+                    ? null : [self::materialInvoiceNetAmount($invoice), $invoice->costCategory()], $phaseId),
                 \App\Support\CostAllocator::allocatedToProject($project, Document::class, fn (Document $document) => ($document->trashed() || ! in_array($document->type, self::COST_DOCUMENT_TYPES, true) || $document->payment_status === 'cancelled' || ! $document->project_id)
-                    ? null : [self::documentNetAmount($document), CostEntry::CATEGORY_SUBCONTRACTORS]),
-                \App\Support\CostAllocator::allocatedToProject($project, \App\Models\Expense::class, fn ($expense) => [(float) $expense->amount_net, $expense->category ?: CostEntry::CATEGORY_OTHER]),
+                    ? null : [self::documentNetAmount($document), CostEntry::CATEGORY_SUBCONTRACTORS], $phaseId),
+                \App\Support\CostAllocator::allocatedToProject($project, \App\Models\Expense::class, fn ($expense) => [(float) $expense->amount_net, $expense->category ?: CostEntry::CATEGORY_OTHER], $phaseId),
             ];
 
             foreach ($shares as $share) {

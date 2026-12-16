@@ -12,6 +12,7 @@
                 <span class="inline-flex items-center rounded-full px-3 py-1 text-sm font-medium" :class="badgeClass(summary.status)">{{ summary.status_label }}</span>
                 <Link :href="route('projects.budget.show', project.id)" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Buget pe etape</Link>
                 <Link :href="route('projects.stock.show', project.id)" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Stoc santier</Link>
+                <Link :href="permits?.url || route('permits.project', project.id)" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">Acte si autorizare</Link>
                 <Link v-if="group" :href="route('project-groups.show', group.id)" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">{{ group.name }}</Link>
             </div>
         </div>
@@ -59,6 +60,8 @@
                 </div>
             </div>
         </div>
+
+        <PermitsBanner v-if="permits?.summary" :summary="permits.summary" :url="permits.url" :scope="permits.scope" />
 
         <div v-if="summary.unassigned_actual > 0" class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
             {{ money(summary.unassigned_actual) }} cost real nu este pus pe nicio etapa, asa ca etapele par mai ieftine decat sunt.
@@ -264,6 +267,7 @@
 import { computed, ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import PermitsBanner from '@/Components/PermitsBanner.vue';
 
 const props = defineProps({
     project: { type: Object, required: true },
@@ -283,6 +287,7 @@ const props = defineProps({
     stock: { type: Object, default: null },
     allocationKeys: { type: Array, default: () => [] },
     group: { type: Object, default: null },
+    permits: { type: Object, default: null },
 });
 
 const selected = ref(null);
